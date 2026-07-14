@@ -1,0 +1,312 @@
+<Window x:Class="QuotaOrb.Windows.Windows.DetailFlyoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Codex 配额详情"
+        Width="292"
+        Height="276"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Focusable="False"
+        SnapsToDevicePixels="True">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
+
+        <Storyboard x:Key="FlyoutEnterStoryboard">
+            <DoubleAnimation Storyboard.TargetName="FlyoutRoot"
+                             Storyboard.TargetProperty="Opacity"
+                             From="0" To="1" Duration="0:0:0.18" />
+            <DoubleAnimation Storyboard.TargetName="FlyoutTranslate"
+                             Storyboard.TargetProperty="Y"
+                             From="6" To="0" Duration="0:0:0.18">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+        <Storyboard x:Key="FlyoutExitStoryboard">
+            <DoubleAnimation Storyboard.TargetName="FlyoutRoot"
+                             Storyboard.TargetProperty="Opacity"
+                             From="1" To="0" Duration="0:0:0.14" />
+            <DoubleAnimation Storyboard.TargetName="FlyoutTranslate"
+                             Storyboard.TargetProperty="Y"
+                             From="0" To="6" Duration="0:0:0.14">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseIn" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+
+        <Style x:Key="QuotaProgressStyle" TargetType="ProgressBar">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid x:Name="PART_Track" ClipToBounds="True">
+                            <Border Background="#1C6E899A" CornerRadius="4" />
+                            <Border x:Name="PART_Indicator"
+                                    HorizontalAlignment="Left"
+                                    Background="{Binding LiquidBrush}"
+                                    CornerRadius="4">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="8"
+                                                      ShadowDepth="0"
+                                                      Opacity="0.30"
+                                                      Color="#65ACD8" />
+                                </Border.Effect>
+                                <Border Width="Auto"
+                                        Height="3"
+                                        Margin="1,1,1,0"
+                                        VerticalAlignment="Top"
+                                        Background="#58FFFFFF"
+                                        CornerRadius="2" />
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MetricLabel" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Foreground" Value="#8198A8" />
+        </Style>
+        <Style x:Key="MetricValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Microsoft YaHei UI" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#35566B" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="FlyoutRoot"
+          Margin="14"
+          Opacity="0"
+          RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="FlyoutTranslate" Y="6" />
+        </Grid.RenderTransform>
+
+        <Border x:Name="GlassConsoleBorder"
+                BorderBrush="#F2FFFFFF"
+                BorderThickness="1"
+                CornerRadius="23">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Offset="0" Color="#F7FFFFFF" />
+                    <GradientStop Offset="0.58" Color="#EAF7FBFD" />
+                    <GradientStop Offset="1" Color="#E6EDF7FC" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28"
+                                  ShadowDepth="7"
+                                  Opacity="0.26"
+                                  Color="#3D617A" />
+            </Border.Effect>
+
+            <Border Margin="1"
+                    Padding="17,15,17,13"
+                    BorderBrush="#B8FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="21">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8"
+                                         Height="8"
+                                         Margin="0,1,7,0"
+                                         Fill="{Binding LiquidBrush}" />
+                                <TextBlock Text="Codex 配额"
+                                           FontFamily="Segoe UI Variable Display, Microsoft YaHei UI"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Foreground="#294A60" />
+                            </StackPanel>
+                            <TextBlock Margin="15,3,0,0"
+                                       Text="官方账户 · 15 秒自动更新"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="8.5"
+                                       Foreground="#8DA1AF" />
+                        </StackPanel>
+                        <Border x:Name="StatusBadge"
+                                Grid.Column="1"
+                                Padding="8,5"
+                                VerticalAlignment="Top"
+                                CornerRadius="10">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="#FFEAF7F2" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PaletteKey}" Value="Warning">
+                                            <Setter Property="Background" Value="#FFFFF4E2" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding PaletteKey}" Value="Critical">
+                                            <Setter Property="Background" Value="#FFFFF0EC" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding PaletteKey}" Value="Error">
+                                            <Setter Property="Background" Value="#FFFFE8EA" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock x:Name="StatusBadgeText"
+                                       Text="{Binding StatusText}"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="8.5"
+                                       FontWeight="Bold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#FF438E78" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PaletteKey}" Value="Warning">
+                                                <Setter Property="Foreground" Value="#FFA36A18" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaletteKey}" Value="Critical">
+                                                <Setter Property="Foreground" Value="#FFB95845" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaletteKey}" Value="Error">
+                                                <Setter Property="Foreground" Value="#FFA14D58" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </Grid>
+
+                    <Grid x:Name="DataRegion"
+                          Grid.Row="2"
+                          Visibility="{Binding IsDataAvailable, Converter={StaticResource BooleanToVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="58" />
+                            <RowDefinition Height="7" />
+                            <RowDefinition Height="12" />
+                            <RowDefinition Height="56" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DisplayText}"
+                                           FontFamily="Segoe UI Variable Display"
+                                           FontSize="40"
+                                           FontWeight="SemiBold"
+                                           Foreground="#264E68" />
+                                <TextBlock Margin="3,12,0,0"
+                                           Text="% 剩余"
+                                           FontFamily="Microsoft YaHei UI"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="#7891A2" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CurrentLabel}"
+                                           HorizontalAlignment="Right"
+                                           Style="{StaticResource MetricLabel}" />
+                                <TextBlock Margin="0,5,0,0"
+                                           Text="{Binding ResetValue}"
+                                           HorizontalAlignment="Right"
+                                           Style="{StaticResource MetricValue}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ProgressBar x:Name="PrimaryProgress"
+                                     Grid.Row="1"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="{Binding RemainingPercent, Mode=OneWay}"
+                                     Style="{StaticResource QuotaProgressStyle}" />
+
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="CurrentMetricTile"
+                                    Padding="10,8"
+                                    Background="#A8F1F7FA"
+                                    BorderBrush="#C7FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="13">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding CurrentLabel}" Style="{StaticResource MetricLabel}" />
+                                    <TextBlock Margin="0,5,0,0" Text="{Binding CurrentValue}" Style="{StaticResource MetricValue}" />
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="WeeklyMetricTile"
+                                    Grid.Column="2"
+                                    Padding="10,8"
+                                    Background="#A8F1F7FA"
+                                    BorderBrush="#C7FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="13">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding WeeklyLabel}" Style="{StaticResource MetricLabel}" />
+                                    <TextBlock Margin="0,5,0,0" Text="{Binding WeeklyValue}" Style="{StaticResource MetricValue}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                    <Border Grid.Row="2"
+                            Padding="13,12"
+                            VerticalAlignment="Center"
+                            Background="#E8FFF0F2"
+                            BorderBrush="#8CF4B8BE"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="读取失败"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="#A14D58" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Text="{Binding ErrorMessage}"
+                                       TextWrapping="Wrap"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="9.5"
+                                       Foreground="#A55E67" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="3" Margin="0,11,0,0">
+                        <TextBlock Text="{Binding LastRefreshValue, StringFormat=最后刷新：{0}}"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="8.5"
+                                   Foreground="#8DA0AC" />
+                        <TextBlock Text="本机官方 CLI"
+                                   HorizontalAlignment="Right"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="8.5"
+                                   Foreground="#8DA0AC" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Border>
+    </Grid>
+</Window>
