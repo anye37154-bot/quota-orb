@@ -1,7 +1,7 @@
 <Window x:Class="QuotaOrb.Windows.Windows.DetailFlyoutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Codex 配额详情"
+        Title="Quota Orb 详情"
         Width="292"
         Height="276"
         AllowsTransparency="True"
@@ -133,14 +133,15 @@
                                          Height="8"
                                          Margin="0,1,7,0"
                                          Fill="{Binding LiquidBrush}" />
-                                <TextBlock Text="Codex 配额"
+                                <TextBlock Text="Quota Orb"
                                            FontFamily="Segoe UI Variable Display, Microsoft YaHei UI"
                                            FontSize="15"
                                            FontWeight="SemiBold"
                                            Foreground="#294A60" />
                             </StackPanel>
-                            <TextBlock Margin="15,3,0,0"
-                                       Text="官方账户 · 15 秒自动更新"
+                            <TextBlock x:Name="SourceNameText"
+                                       Margin="15,3,0,0"
+                                       Text="{Binding SourceName}"
                                        FontFamily="Microsoft YaHei UI"
                                        FontSize="8.5"
                                        Foreground="#8DA1AF" />
@@ -212,8 +213,9 @@
                                            FontSize="40"
                                            FontWeight="SemiBold"
                                            Foreground="#264E68" />
-                                <TextBlock Margin="3,12,0,0"
-                                           Text="% 剩余"
+                                <TextBlock x:Name="PrimaryCaption"
+                                           Margin="3,12,0,0"
+                                           Text="{Binding CaptionText}"
                                            FontFamily="Microsoft YaHei UI"
                                            FontSize="10"
                                            FontWeight="SemiBold"
@@ -237,6 +239,7 @@
                                      Minimum="0"
                                      Maximum="100"
                                      Value="{Binding RemainingPercent, Mode=OneWay}"
+                                     Visibility="{Binding ShowsPercent, Converter={StaticResource BooleanToVisibility}}"
                                      Style="{StaticResource QuotaProgressStyle}" />
 
                         <Grid Grid.Row="3">
@@ -294,12 +297,35 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Grid.Row="2"
+                            Padding="13,12"
+                            VerticalAlignment="Center"
+                            Background="#E8F1F7FA"
+                            BorderBrush="#8CB8CEDA"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Visibility="{Binding HasNotice, Converter={StaticResource BooleanToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="暂不支持"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="#35566B" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Text="{Binding NoticeMessage}"
+                                       TextWrapping="Wrap"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="9.5"
+                                       Foreground="#587285" />
+                        </StackPanel>
+                    </Border>
+
                     <Grid Grid.Row="3" Margin="0,11,0,0">
                         <TextBlock Text="{Binding LastRefreshValue, StringFormat=最后刷新：{0}}"
                                    FontFamily="Microsoft YaHei UI"
                                    FontSize="8.5"
                                    Foreground="#8DA0AC" />
-                        <TextBlock Text="本机官方 CLI"
+                        <TextBlock Text="{Binding SourceName}"
                                    HorizontalAlignment="Right"
                                    FontFamily="Microsoft YaHei UI"
                                    FontSize="8.5"

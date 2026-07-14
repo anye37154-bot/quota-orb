@@ -1,7 +1,9 @@
 using System.Windows.Media;
 using System.Windows.Threading;
 using QuotaOrb.Core.Domain;
+using QuotaOrb.Core.Providers.Balance;
 using QuotaOrb.Core.Providers.Codex;
+using QuotaOrb.Core.Providers.Detection;
 using QuotaOrb.Core.Refresh;
 using QuotaOrb.Core.Settings;
 using QuotaOrb.Windows.Integration;
@@ -17,6 +19,7 @@ public partial class App : System.Windows.Application
     private AppSettings _settings = new();
     private StartupRegistrationService? _startupRegistration;
     private QuotaStateService? _quotaState;
+    private SafeBalanceHttpClient? _balanceHttpClient;
     private OrbViewModel? _viewModel;
     private FloatingOrbWindow? _orbWindow;
     private DetailFlyoutWindow? _detailWindow;
@@ -75,7 +78,19 @@ public partial class App : System.Windows.Application
 
         _viewModel = new OrbViewModel(dispatcher: Dispatcher);
         _viewModel.ApplySettings(_settings);
-        _quotaState = new QuotaStateService(CodexQuotaProvider.CreateDefault());
+        _balanceHttpClient = new SafeBalanceHttpClient();
+        var activeProviderDetector = new ActiveProviderDetector(
+            ccSwitch: new CcSwitchSqliteDataSource());
+        var balanceProviders = new Dictionary<string, IBalanceProvider>(
+            StringComparer.OrdinalIgnoreCase)
+        {
+            ["deepseek"] = new DeepSeekBalanceProvider(_balanceHttpClient),
+            ["openrouter"] = new OpenRouterBalanceProvider(_balanceHttpClient)
+        };
+        _quotaState = new QuotaStateService(
+            CodexQuotaProvider.CreateDefault(),
+            activeProviderDetector,
+            balanceProviders);
         _quotaState.StateChanged += OnQuotaStateChanged;
 
         _detailWindow = new DetailFlyoutWindow(_viewModel);
@@ -166,13 +181,42 @@ public partial class App : System.Windows.Application
         _ = Dispatcher.InvokeAsync(() =>
         {
             _viewModel?.Apply(state);
-            _trayIcon?.SetTooltip(state.Risk switch
+            _trayIcon?.SetTooltip(FormatTooltip(state));
+        }, DispatcherPriority.DataBind);
+    }
+
+    private static string FormatTooltip(QuotaViewState state)
+    {
+        var source = string.IsNullOrWhiteSpace(state.SourceName)
+            ? "Codex"
+            : state.SourceName;
+
+        if (!string.IsNullOrWhiteSpace(state.UnsupportedReason))
+        {
+            return $"{source}：余额查询暂不支持";
+        }
+
+        if (state.Balance is { } balance)
+        {
+            var value = balance.Amounts.FirstOrDefault();
+            var balanceText = value is null
+                ? balance.Kind == BalanceKind.ApiKeyLimitRemaining
+                    ? "密钥未设置额度上限"
+                    : "余额暂不可用"
+                : $"{value.Amount:0.00} {value.Currency.ToUpperInvariant()}";
+            return state.IsStale
+                ? $"{source}：{balanceText}（数据已过期）"
+                : $"{source}：{balanceText}";
+        }
+
+        return state.IsStale
+            ? $"Codex 剩余 {state.DisplayPercent}%（数据已过期）"
+            : state.Risk switch
             {
                 QuotaRisk.Error => "Codex 配额读取失败",
                 QuotaRisk.Loading => "Codex 配额加载中",
                 _ => $"Codex 剩余 {state.DisplayPercent}%"
-            });
-        }, DispatcherPriority.DataBind);
+            };
     }
 
     private async void OnPositionCommitted(object? sender, LogicalPoint position)
@@ -377,6 +421,9 @@ public partial class App : System.Windows.Application
                 // Shutdown continues even when a child Codex process exits unexpectedly.
             }
         }
+
+        _balanceHttpClient?.Dispose();
+        _balanceHttpClient = null;
 
         _trayIcon?.Dispose();
 

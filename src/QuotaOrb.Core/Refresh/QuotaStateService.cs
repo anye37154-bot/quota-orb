@@ -1,6 +1,10 @@
+using System.Security.Cryptography;
+using System.Text;
 using QuotaOrb.Core.Domain;
 using QuotaOrb.Core.Policy;
 using QuotaOrb.Core.Providers;
+using QuotaOrb.Core.Providers.Balance;
+using QuotaOrb.Core.Providers.Detection;
 
 namespace QuotaOrb.Core.Refresh;
 
@@ -9,9 +13,17 @@ public sealed class QuotaStateService : IAsyncDisposable
     private readonly IQuotaProvider _provider;
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _refreshInterval;
+    private readonly TimeSpan _balanceRefreshInterval;
+    private readonly ActiveProviderDetector? _activeProviderDetector;
+    private readonly IReadOnlyDictionary<string, IBalanceProvider> _balanceProviders;
+    private readonly byte[]? _credentialFingerprintKey;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly object _lifecycleGate = new();
     private QuotaSnapshot? _lastSnapshot;
+    private BalanceSnapshot? _lastBalance;
+    private ActiveProvider? _activeProvider;
+    private DateTimeOffset? _lastBalanceAttemptAt;
+    private byte[]? _lastCredentialFingerprint;
     private CancellationTokenSource? _loopCancellation;
     private Task? _loopTask;
     private bool _disposed;
@@ -24,6 +36,8 @@ public sealed class QuotaStateService : IAsyncDisposable
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _refreshInterval = refreshInterval ?? TimeSpan.FromSeconds(15);
+        _balanceRefreshInterval = TimeSpan.FromMinutes(1);
+        _balanceProviders = new Dictionary<string, IBalanceProvider>();
 
         if (_refreshInterval <= TimeSpan.Zero)
         {
@@ -33,6 +47,30 @@ public sealed class QuotaStateService : IAsyncDisposable
         }
 
         Current = QuotaViewState.Loading(_timeProvider.GetUtcNow());
+    }
+
+    public QuotaStateService(
+        IQuotaProvider provider,
+        ActiveProviderDetector activeProviderDetector,
+        IReadOnlyDictionary<string, IBalanceProvider> balanceProviders,
+        TimeProvider? timeProvider = null,
+        TimeSpan? refreshInterval = null,
+        TimeSpan? balanceRefreshInterval = null)
+        : this(provider, timeProvider, refreshInterval)
+    {
+        _activeProviderDetector = activeProviderDetector ??
+            throw new ArgumentNullException(nameof(activeProviderDetector));
+        _balanceProviders = balanceProviders ??
+            throw new ArgumentNullException(nameof(balanceProviders));
+        _credentialFingerprintKey = RandomNumberGenerator.GetBytes(32);
+        _balanceRefreshInterval = balanceRefreshInterval ?? TimeSpan.FromMinutes(1);
+
+        if (_balanceRefreshInterval <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(balanceRefreshInterval),
+                "The balance refresh interval must be positive.");
+        }
     }
 
     public QuotaViewState Current { get; private set; }
@@ -81,7 +119,12 @@ public sealed class QuotaStateService : IAsyncDisposable
         }
     }
 
-    public async Task RefreshNowAsync(CancellationToken cancellationToken = default)
+    public Task RefreshNowAsync(CancellationToken cancellationToken = default) =>
+        RefreshAsync(forceBalance: true, cancellationToken);
+
+    private async Task RefreshAsync(
+        bool forceBalance,
+        CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
 
@@ -92,9 +135,50 @@ public sealed class QuotaStateService : IAsyncDisposable
 
         try
         {
-            var snapshot = await _provider.ReadAsync(cancellationToken).ConfigureAwait(false);
-            _lastSnapshot = snapshot;
-            Publish(QuotaRiskPolicy.Evaluate(snapshot, null, _timeProvider.GetUtcNow()));
+            var now = _timeProvider.GetUtcNow();
+            if (_activeProviderDetector is null)
+            {
+                await RefreshOfficialAsync(null, now, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            var detected = await _activeProviderDetector
+                .DetectAsync(cancellationToken)
+                .ConfigureAwait(false);
+            var sourceChanged = !string.Equals(
+                _activeProvider?.Fingerprint,
+                detected.Fingerprint,
+                StringComparison.Ordinal);
+            if (sourceChanged)
+            {
+                ResetCachedSource();
+            }
+
+            _activeProvider = detected;
+
+            if (detected.Mode == ActiveProviderMode.Official)
+            {
+                await RefreshOfficialAsync(detected, now, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (!detected.IsSupported ||
+                detected.BaseUri is null ||
+                string.IsNullOrWhiteSpace(detected.BalanceTemplate))
+            {
+                PublishUnsupported(detected, now);
+                return;
+            }
+
+            if (!forceBalance &&
+                !sourceChanged &&
+                _lastBalanceAttemptAt is { } attemptedAt &&
+                now - attemptedAt < _balanceRefreshInterval)
+            {
+                return;
+            }
+
+            await RefreshBalanceAsync(detected, now, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -103,26 +187,198 @@ public sealed class QuotaStateService : IAsyncDisposable
         catch (QuotaProviderException exception)
         {
             var error = new QuotaReadError(exception.Code, exception.Message);
-            Publish(QuotaRiskPolicy.Evaluate(
-                _lastSnapshot,
-                error,
-                _timeProvider.GetUtcNow()));
+            PublishReadFailure(error, _timeProvider.GetUtcNow());
         }
         catch (Exception)
         {
             var error = new QuotaReadError(
                 "unexpected",
-                "Unexpected error while reading Codex quota.");
-            Publish(QuotaRiskPolicy.Evaluate(
-                _lastSnapshot,
-                error,
-                _timeProvider.GetUtcNow()));
+                _activeProvider is null or { Mode: ActiveProviderMode.Official }
+                    ? "Unexpected error while reading Codex quota."
+                    : "Unexpected error while reading provider balance.");
+            PublishReadFailure(error, _timeProvider.GetUtcNow());
         }
         finally
         {
             _refreshGate.Release();
         }
     }
+
+    private async Task RefreshOfficialAsync(
+        ActiveProvider? provider,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var snapshot = await _provider.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var state = QuotaRiskPolicy.Evaluate(snapshot, null, now);
+
+        if (state.Risk != QuotaRisk.Error)
+        {
+            _lastSnapshot = snapshot;
+        }
+        else if (_lastSnapshot is not null && state.Error is not null)
+        {
+            state = QuotaRiskPolicy.Evaluate(_lastSnapshot, state.Error, now);
+        }
+
+        Publish(state with { SourceName = FormatSourceName(provider) });
+    }
+
+    private async Task RefreshBalanceAsync(
+        ActiveProvider provider,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (!_balanceProviders.TryGetValue(provider.BalanceTemplate!, out var balanceProvider))
+        {
+            PublishUnsupported(
+                provider with { SupportReason = "当前版本没有对应的余额适配器。" },
+                now);
+            return;
+        }
+
+        string? credential = await _activeProviderDetector!
+            .ReadCredentialAsync(provider, cancellationToken)
+            .ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(credential))
+        {
+            ResetBalanceCredential();
+            _lastBalanceAttemptAt = now;
+            throw new QuotaProviderException(
+                "missing-credential",
+                "无法读取当前供应商的余额凭据。");
+        }
+
+        var credentialFingerprint = FingerprintCredential(credential);
+        if (_lastCredentialFingerprint is not null &&
+            !CryptographicOperations.FixedTimeEquals(
+                _lastCredentialFingerprint,
+                credentialFingerprint))
+        {
+            _lastBalance = null;
+            _lastBalanceAttemptAt = null;
+        }
+
+        ReplaceCredentialFingerprint(credentialFingerprint);
+        _lastBalanceAttemptAt = now;
+
+        BalanceSnapshot snapshot;
+        try
+        {
+            snapshot = await balanceProvider
+                .ReadAsync(provider.BaseUri!, credential, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            credential = null;
+        }
+
+        _lastBalance = snapshot;
+        Publish(new QuotaViewState(
+            null,
+            QuotaRisk.Safe,
+            null,
+            null,
+            snapshot.FetchedAt,
+            null)
+        {
+            Balance = snapshot,
+            SourceName = FormatSourceName(provider)
+        });
+    }
+
+    private void PublishReadFailure(QuotaReadError error, DateTimeOffset now)
+    {
+        if (_activeProvider is not null &&
+            _activeProvider.Mode != ActiveProviderMode.Official)
+        {
+            Publish(new QuotaViewState(
+                null,
+                _lastBalance is null ? QuotaRisk.Error : QuotaRisk.Safe,
+                null,
+                null,
+                _lastBalance?.FetchedAt ?? now,
+                error)
+            {
+                Balance = _lastBalance,
+                SourceName = FormatSourceName(_activeProvider),
+                IsStale = _lastBalance is not null
+            });
+            return;
+        }
+
+        Publish(QuotaRiskPolicy.Evaluate(_lastSnapshot, error, now) with
+        {
+            SourceName = FormatSourceName(_activeProvider)
+        });
+    }
+
+    private void PublishUnsupported(ActiveProvider provider, DateTimeOffset now)
+    {
+        Publish(new QuotaViewState(
+            null,
+            QuotaRisk.Safe,
+            null,
+            null,
+            now,
+            null)
+        {
+            SourceName = FormatSourceName(provider),
+            UnsupportedReason = provider.SupportReason ?? "当前来源暂不支持余额查询。"
+        });
+    }
+
+    private void ResetCachedSource()
+    {
+        _lastSnapshot = null;
+        _lastBalance = null;
+        _lastBalanceAttemptAt = null;
+        ClearCredentialFingerprint();
+    }
+
+    private byte[] FingerprintCredential(string credential)
+    {
+        var credentialBytes = Encoding.UTF8.GetBytes(credential);
+        try
+        {
+            return HMACSHA256.HashData(_credentialFingerprintKey!, credentialBytes);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(credentialBytes);
+        }
+    }
+
+    private void ResetBalanceCredential()
+    {
+        _lastBalance = null;
+        _lastBalanceAttemptAt = null;
+        ClearCredentialFingerprint();
+    }
+
+    private void ReplaceCredentialFingerprint(byte[] fingerprint)
+    {
+        ClearCredentialFingerprint();
+        _lastCredentialFingerprint = fingerprint;
+    }
+
+    private void ClearCredentialFingerprint()
+    {
+        if (_lastCredentialFingerprint is not null)
+        {
+            CryptographicOperations.ZeroMemory(_lastCredentialFingerprint);
+            _lastCredentialFingerprint = null;
+        }
+    }
+
+    private static string FormatSourceName(ActiveProvider? provider) => provider?.Mode switch
+    {
+        ActiveProviderMode.CcSwitch => $"CC Switch · {provider.DisplayName}",
+        ActiveProviderMode.CodexPlusPlus => $"Codex++ · {provider.DisplayName}",
+        ActiveProviderMode.Direct => provider.DisplayName,
+        _ => "Codex 官方"
+    };
 
     public async Task StopAsync()
     {
@@ -167,6 +423,11 @@ public sealed class QuotaStateService : IAsyncDisposable
         }
 
         await StopAsync().ConfigureAwait(false);
+        ResetCachedSource();
+        if (_credentialFingerprintKey is not null)
+        {
+            CryptographicOperations.ZeroMemory(_credentialFingerprintKey);
+        }
         _refreshGate.Dispose();
         _disposed = true;
     }
@@ -177,7 +438,7 @@ public sealed class QuotaStateService : IAsyncDisposable
 
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
-            await RefreshNowAsync(cancellationToken).ConfigureAwait(false);
+            await RefreshAsync(forceBalance: false, cancellationToken).ConfigureAwait(false);
         }
     }
 

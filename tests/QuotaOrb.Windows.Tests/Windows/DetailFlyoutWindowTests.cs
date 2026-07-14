@@ -58,6 +58,47 @@ public sealed class DetailFlyoutWindowTests
     }
 
     [Fact]
+    public void Constructor_WithOpenRouterBalance_BindsSourceAndKeyLimitSemantics()
+    {
+        RunInSta(() =>
+        {
+            var now = DateTimeOffset.Parse("2026-07-14T12:00:00+08:00");
+            var viewModel = new OrbViewModel();
+            viewModel.Apply(new QuotaViewState(
+                null,
+                QuotaRisk.Safe,
+                null,
+                null,
+                now,
+                null)
+            {
+                Balance = new BalanceSnapshot(
+                    "openrouter",
+                    "OpenRouter",
+                    BalanceKind.ApiKeyLimitRemaining,
+                    new[] { new BalanceAmount(12.34m, "USD") },
+                    now),
+                SourceName = "CC Switch · OpenRouter"
+            });
+            var window = new DetailFlyoutWindow(viewModel);
+            var root = Assert.IsAssignableFrom<System.Windows.FrameworkElement>(window.Content);
+            root.Measure(new System.Windows.Size(292, 276));
+            root.Arrange(new System.Windows.Rect(0, 0, 292, 276));
+            root.UpdateLayout();
+            var source = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("SourceNameText"));
+            var caption = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("PrimaryCaption"));
+            var progress = Assert.IsType<System.Windows.Controls.ProgressBar>(
+                window.FindName("PrimaryProgress"));
+
+            Assert.Equal("CC Switch · OpenRouter", source.Text);
+            Assert.Equal("密钥剩余额度", caption.Text);
+            Assert.Equal(System.Windows.Visibility.Collapsed, progress.Visibility);
+        });
+    }
+
+    [Fact]
     public void ShowAndHideAnimated_WithAnimationsDisabled_DoesNotThrow()
     {
         RunInSta(() =>

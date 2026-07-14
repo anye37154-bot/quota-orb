@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using QuotaOrb.Core.Domain;
 using QuotaOrb.Windows.ViewModels;
 using QuotaOrb.Windows.Windows;
 
@@ -55,6 +56,40 @@ public sealed class FloatingOrbWindowTests
             Assert.Equal(
                 TimeSpan.FromSeconds(2.8),
                 floatAnimation.KeyFrames[^1].KeyTime.TimeSpan);
+        });
+    }
+
+    [Fact]
+    public void Constructor_WithBalance_HidesPercentAndShowsBalanceCaption()
+    {
+        RunInSta(() =>
+        {
+            var viewModel = new OrbViewModel();
+            viewModel.Apply(new QuotaViewState(
+                null,
+                QuotaRisk.Safe,
+                null,
+                null,
+                DateTimeOffset.Parse("2026-07-14T12:00:00+08:00"),
+                null)
+            {
+                Balance = new BalanceSnapshot(
+                    "deepseek",
+                    "DeepSeek",
+                    BalanceKind.AccountBalance,
+                    new[] { new BalanceAmount(28m, "CNY") },
+                    DateTimeOffset.Parse("2026-07-14T12:00:00+08:00"))
+            });
+            var window = new FloatingOrbWindow(viewModel);
+            var root = Assert.IsAssignableFrom<FrameworkElement>(window.Content);
+            root.Measure(new Size(112, 112));
+            root.Arrange(new Rect(0, 0, 112, 112));
+            root.UpdateLayout();
+            var percent = Assert.IsType<TextBlock>(window.FindName("PercentSuffix"));
+            var caption = Assert.IsType<TextBlock>(window.FindName("CompactCaption"));
+
+            Assert.Equal(Visibility.Collapsed, percent.Visibility);
+            Assert.Equal("账户余额", caption.Text);
         });
     }
 

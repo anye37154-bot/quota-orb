@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Threading;
 using QuotaOrb.Core.Domain;
 using QuotaOrb.Core.Settings;
@@ -36,6 +37,8 @@ public sealed class OrbViewModel : INotifyPropertyChanged
         ResetValue = "暂不可用";
         LastRefreshValue = "暂无成功记录";
         ErrorMessage = string.Empty;
+        NoticeMessage = string.Empty;
+        SourceName = "Codex 官方";
         LiquidHeight = ChamberDiameter * 0.36;
         AnimationsEnabled = true;
     }
@@ -66,7 +69,17 @@ public sealed class OrbViewModel : INotifyPropertyChanged
 
     public string ErrorMessage { get; private set; }
 
+    public string NoticeMessage { get; private set; }
+
+    public string SourceName { get; private set; }
+
     public bool HasError { get; private set; }
+
+    public bool IsStale { get; private set; }
+
+    public bool HasNotice { get; private set; }
+
+    public bool ShowsPercent { get; private set; }
 
     public bool AnimationsEnabled { get; private set; }
 
@@ -91,51 +104,38 @@ public sealed class OrbViewModel : INotifyPropertyChanged
             return;
         }
 
-        HasError = state.Risk == QuotaRisk.Error;
-        PaletteKey = GetPaletteKey(state.Risk);
-        LiquidBrush = GetBrush(state.Risk);
-        DisplayText = state.Risk switch
-        {
-            QuotaRisk.Error => "!",
-            QuotaRisk.Loading => "…",
-            _ => state.DisplayPercent?.ToString() ?? "—"
-        };
-        CaptionText = state.Risk switch
-        {
-            QuotaRisk.Error => "读取失败",
-            QuotaRisk.Loading => "加载中",
-            _ => "% 剩余"
-        };
-        IsDataAvailable = state.Risk is not QuotaRisk.Error and not QuotaRisk.Loading
-            && state.DisplayPercent is not null;
-        RemainingPercent = IsDataAvailable
-            ? Math.Clamp(state.DisplayPercent!.Value, 0d, 100d)
-            : 0d;
-        RemainingRatio = RemainingPercent / 100d;
-        StatusText = state.Risk switch
-        {
-            QuotaRisk.Safe => "状态良好",
-            QuotaRisk.Warning => "需要留意",
-            QuotaRisk.Critical => "即将耗尽",
-            QuotaRisk.Error => "读取失败",
-            _ => "加载中"
-        };
-        LiquidHeight = state.Risk switch
-        {
-            QuotaRisk.Error => ChamberDiameter,
-            QuotaRisk.Loading => ChamberDiameter * 0.36,
-            _ => ChamberDiameter * RemainingRatio
-        };
-        CurrentValue = FormatWindow(state.Current);
-        WeeklyValue = FormatWindow(state.Weekly);
-        CurrentLabel = FormatWindowLabel(state.Current, "当前窗口");
-        WeeklyLabel = FormatWindowLabel(state.Weekly, "次级窗口");
-        ResetValue = FormatReset(FindNextResetWindow(state));
+        IsStale = state.IsStale;
+        HasNotice = !string.IsNullOrWhiteSpace(state.UnsupportedReason);
+        HasError = state.Risk == QuotaRisk.Error && !IsStale && !HasNotice;
+        SourceName = !string.IsNullOrWhiteSpace(state.SourceName)
+            ? state.SourceName
+            : state.Balance?.DisplayName ?? "Codex 官方";
+        NoticeMessage = state.UnsupportedReason ?? string.Empty;
         ErrorMessage = state.Error?.Message ?? string.Empty;
 
-        if (!HasError && state.Risk != QuotaRisk.Loading)
+        if (HasNotice)
         {
-            _lastSuccessfulAt = state.UpdatedAt;
+            ApplyUnsupported();
+        }
+        else if (state.Balance is not null && !HasError)
+        {
+            ApplyBalance(state.Balance);
+        }
+        else
+        {
+            ApplyQuota(state);
+        }
+
+        if (IsStale)
+        {
+            PaletteKey = "Warning";
+            LiquidBrush = WarningBrush;
+            StatusText = "数据已过期";
+        }
+
+        if (!HasError && !HasNotice && !IsStale && state.Risk != QuotaRisk.Loading)
+        {
+            _lastSuccessfulAt = state.Balance?.FetchedAt ?? state.UpdatedAt;
         }
 
         LastRefreshValue = _lastSuccessfulAt is null
@@ -157,6 +157,111 @@ public sealed class OrbViewModel : INotifyPropertyChanged
 
         AnimationsEnabled = settings.AnimationsEnabled;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    }
+
+    private void ApplyQuota(QuotaViewState state)
+    {
+        PaletteKey = GetPaletteKey(state.Risk);
+        LiquidBrush = GetBrush(state.Risk);
+        DisplayText = state.Risk switch
+        {
+            QuotaRisk.Error => "!",
+            QuotaRisk.Loading => "…",
+            _ => state.DisplayPercent?.ToString() ?? "—"
+        };
+        CaptionText = state.Risk switch
+        {
+            QuotaRisk.Error => "读取失败",
+            QuotaRisk.Loading => "加载中",
+            _ => "% 剩余"
+        };
+        ShowsPercent = state.Risk is not QuotaRisk.Error and not QuotaRisk.Loading
+            && state.DisplayPercent is not null;
+        IsDataAvailable = ShowsPercent;
+        RemainingPercent = IsDataAvailable
+            ? Math.Clamp(state.DisplayPercent!.Value, 0d, 100d)
+            : 0d;
+        RemainingRatio = RemainingPercent / 100d;
+        StatusText = IsStale ? "数据已过期" : state.Risk switch
+        {
+            QuotaRisk.Safe => "状态良好",
+            QuotaRisk.Warning => "需要留意",
+            QuotaRisk.Critical => "即将耗尽",
+            QuotaRisk.Error => "读取失败",
+            _ => "加载中"
+        };
+        LiquidHeight = state.Risk switch
+        {
+            QuotaRisk.Error => ChamberDiameter,
+            QuotaRisk.Loading => ChamberDiameter * 0.36,
+            _ => ChamberDiameter * RemainingRatio
+        };
+        CurrentValue = FormatWindow(state.Current);
+        WeeklyValue = FormatWindow(state.Weekly);
+        CurrentLabel = FormatWindowLabel(state.Current, "当前窗口");
+        WeeklyLabel = FormatWindowLabel(state.Weekly, "次级窗口");
+        ResetValue = FormatReset(FindNextResetWindow(state));
+    }
+
+    private void ApplyBalance(BalanceSnapshot balance)
+    {
+        var isKeyLimit = balance.Kind == BalanceKind.ApiKeyLimitRemaining;
+        var semantic = isKeyLimit ? "密钥剩余额度" : "账户余额";
+        var hasAmount = balance.Amounts.Count > 0;
+
+        DisplayText = hasAmount ? FormatAmount(balance.Amounts[0]) : "—";
+        CaptionText = hasAmount
+            ? semantic
+            : isKeyLimit && !string.IsNullOrWhiteSpace(balance.Note)
+                ? "未设置上限"
+                : "余额暂不可用";
+        StatusText = hasAmount
+            ? isKeyLimit ? "额度可用" : "余额可用"
+            : CaptionText;
+        PaletteKey = "Safe";
+        LiquidBrush = SafeBrush;
+        ShowsPercent = false;
+        IsDataAvailable = true;
+        RemainingPercent = 0d;
+        RemainingRatio = 0d;
+        LiquidHeight = ChamberDiameter * 0.5;
+        CurrentLabel = semantic;
+        CurrentValue = hasAmount
+            ? string.Join(" · ", balance.Amounts.Select(FormatAmount))
+            : CaptionText;
+        WeeklyLabel = "来源";
+        WeeklyValue = SourceName;
+        ResetValue = "无重置时间";
+    }
+
+    private void ApplyUnsupported()
+    {
+        DisplayText = "—";
+        CaptionText = "暂不支持";
+        StatusText = "暂不支持";
+        PaletteKey = "Safe";
+        LiquidBrush = SafeBrush;
+        ShowsPercent = false;
+        IsDataAvailable = false;
+        RemainingPercent = 0d;
+        RemainingRatio = 0d;
+        LiquidHeight = ChamberDiameter * 0.5;
+        CurrentLabel = "说明";
+        CurrentValue = NoticeMessage;
+        WeeklyLabel = "来源";
+        WeeklyValue = SourceName;
+        ResetValue = "暂不可用";
+    }
+
+    private static string FormatAmount(BalanceAmount amount)
+    {
+        var value = amount.Amount.ToString("0.00", CultureInfo.InvariantCulture);
+        return amount.Currency.Trim().ToUpperInvariant() switch
+        {
+            "USD" => $"${value}",
+            "CNY" or "RMB" => $"¥{value}",
+            var currency => $"{value} {currency}"
+        };
     }
 
     private string FormatReset(QuotaWindow? window)
