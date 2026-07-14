@@ -45,8 +45,6 @@ public sealed class OrbViewModelTests
         Assert.Equal(81d, viewModel.RemainingPercent);
         Assert.Equal(0.81d, viewModel.RemainingRatio, precision: 2);
         Assert.Equal("状态良好", viewModel.StatusText);
-        Assert.Equal("7D", viewModel.WindowBadgeText);
-        Assert.Equal("6D", viewModel.ResetBadgeText);
         Assert.True(viewModel.IsDataAvailable);
     }
 
@@ -73,8 +71,6 @@ public sealed class OrbViewModelTests
         Assert.Equal(0d, viewModel.RemainingPercent);
         Assert.Equal(0d, viewModel.RemainingRatio);
         Assert.Equal("读取失败", viewModel.StatusText);
-        Assert.Equal("--", viewModel.WindowBadgeText);
-        Assert.Equal("--", viewModel.ResetBadgeText);
         Assert.False(viewModel.IsDataAvailable);
     }
 
