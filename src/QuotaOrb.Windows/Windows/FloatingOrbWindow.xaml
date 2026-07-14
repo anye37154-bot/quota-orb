@@ -411,31 +411,6 @@
                     </TextBlock>
                 </StackPanel>
 
-                <StackPanel Margin="0,0,0,8"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom"
-                            Orientation="Horizontal"
-                            Visibility="{Binding IsDataAvailable, Converter={StaticResource BooleanToVisibility}}">
-                    <Border MinWidth="18" Height="10" Padding="4,0" Background="#38215C82" CornerRadius="5">
-                        <TextBlock Text="{Binding WindowBadgeText}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontFamily="Segoe UI Variable Text"
-                                   FontSize="5.5"
-                                   FontWeight="Bold"
-                                   Foreground="#F2FBFF" />
-                    </Border>
-                    <Border MinWidth="22" Height="10" Margin="3,0,0,0" Padding="4,0" Background="#38215C82" CornerRadius="5">
-                        <TextBlock Text="{Binding ResetBadgeText}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontFamily="Segoe UI Variable Text"
-                                   FontSize="5.5"
-                                   FontWeight="Bold"
-                                   Foreground="#F2FBFF" />
-                    </Border>
-                </StackPanel>
-
                 <Ellipse Width="31"
                          Height="18"
                          Margin="7,8,0,0"

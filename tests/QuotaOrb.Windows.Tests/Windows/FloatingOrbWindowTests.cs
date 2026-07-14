@@ -1,3 +1,7 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
 using QuotaOrb.Windows.ViewModels;
 using QuotaOrb.Windows.Windows;
 
@@ -5,6 +9,23 @@ namespace QuotaOrb.Windows.Tests.Windows;
 
 public sealed class FloatingOrbWindowTests
 {
+    [Fact]
+    public void Constructor_DoesNotRenderCompactWindowBadges()
+    {
+        RunInSta(() =>
+        {
+            var window = new FloatingOrbWindow(new OrbViewModel());
+            var content = Assert.IsAssignableFrom<DependencyObject>(window.Content);
+            var textBindings = EnumerateVisualDescendants<TextBlock>(content)
+                .Select(text => BindingOperations.GetBinding(text, TextBlock.TextProperty)?.Path.Path)
+                .Where(path => path is not null)
+                .ToArray();
+
+            Assert.DoesNotContain("WindowBadgeText", textBindings);
+            Assert.DoesNotContain("ResetBadgeText", textBindings);
+        });
+    }
+
     [Fact]
     public void Constructor_BuildsApprovedGlassLayersAndMotion()
     {
@@ -114,5 +135,23 @@ public sealed class FloatingOrbWindowTests
         thread.Join();
 
         Assert.Null(captured);
+    }
+
+    private static IEnumerable<T> EnumerateVisualDescendants<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var descendant in EnumerateVisualDescendants<T>(child))
+            {
+                yield return descendant;
+            }
+        }
     }
 }

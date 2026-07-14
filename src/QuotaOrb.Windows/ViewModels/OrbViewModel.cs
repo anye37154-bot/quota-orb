@@ -76,10 +76,6 @@ public sealed class OrbViewModel : INotifyPropertyChanged
 
     public string StatusText { get; private set; } = "加载中";
 
-    public string WindowBadgeText { get; private set; } = "--";
-
-    public string ResetBadgeText { get; private set; } = "--";
-
     public bool IsDataAvailable { get; private set; }
 
     public bool CanAnimate =>
@@ -124,9 +120,6 @@ public sealed class OrbViewModel : INotifyPropertyChanged
             QuotaRisk.Error => "读取失败",
             _ => "加载中"
         };
-        var activeWindow = FindActiveWindow(state);
-        WindowBadgeText = IsDataAvailable ? FormatWindowBadge(activeWindow) : "--";
-        ResetBadgeText = IsDataAvailable ? FormatResetBadge(activeWindow) : "--";
         LiquidHeight = state.Risk switch
         {
             QuotaRisk.Error => ChamberDiameter,
@@ -237,57 +230,6 @@ public sealed class OrbViewModel : INotifyPropertyChanged
             .Where(window => window.ResetsAt is not null)
             .OrderBy(window => window.ResetsAt)
             .FirstOrDefault();
-
-    private static QuotaWindow? FindActiveWindow(QuotaViewState state) =>
-        new[] { state.Current, state.Weekly }
-            .Where(window => window is not null)
-            .Cast<QuotaWindow>()
-            .OrderBy(window => window.RemainingPercent)
-            .FirstOrDefault();
-
-    private static string FormatWindowBadge(QuotaWindow? window)
-    {
-        if (window?.Duration is null)
-        {
-            return "--";
-        }
-
-        var duration = window.Duration.Value;
-        if (Math.Abs(duration.TotalDays - 7d) < 0.01d)
-        {
-            return "7D";
-        }
-
-        if (duration.TotalDays >= 1d)
-        {
-            return $"{Math.Max(1, (int)Math.Round(duration.TotalDays))}D";
-        }
-
-        if (duration.TotalHours >= 1d)
-        {
-            return $"{Math.Max(1, (int)Math.Round(duration.TotalHours))}H";
-        }
-
-        return "<1H";
-    }
-
-    private string FormatResetBadge(QuotaWindow? window)
-    {
-        if (window?.ResetsAt is null)
-        {
-            return "--";
-        }
-
-        var remaining = window.ResetsAt.Value - _timeProvider.GetUtcNow();
-        if (remaining <= TimeSpan.Zero || remaining < TimeSpan.FromHours(1))
-        {
-            return "<1H";
-        }
-
-        return remaining >= TimeSpan.FromDays(1)
-            ? $"{Math.Max(1, (int)Math.Floor(remaining.TotalDays))}D"
-            : $"{Math.Max(1, (int)Math.Floor(remaining.TotalHours))}H";
-    }
 
     private static string GetPaletteKey(QuotaRisk risk) => risk switch
     {
