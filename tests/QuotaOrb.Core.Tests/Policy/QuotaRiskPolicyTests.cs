@@ -42,7 +42,7 @@ public sealed class QuotaRiskPolicyTests
     }
 
     [Fact]
-    public void Evaluate_WithError_ShowsErrorWithoutStalePercent()
+    public void Evaluate_WithErrorAndNoSnapshot_ShowsError()
     {
         var now = DateTimeOffset.Parse("2026-07-13T12:00:00+08:00");
         var error = new QuotaReadError("timeout", "Codex request timed out.");
@@ -52,6 +52,29 @@ public sealed class QuotaRiskPolicyTests
         Assert.Equal(QuotaRisk.Error, result.Risk);
         Assert.Null(result.DisplayPercent);
         Assert.Equal(error, result.Error);
+        Assert.False(result.IsStale);
+    }
+
+    [Fact]
+    public void Evaluate_WithErrorAndSnapshot_ReturnsStaleSnapshot()
+    {
+        var fetchedAt = DateTimeOffset.Parse("2026-07-13T11:58:00+08:00");
+        var now = DateTimeOffset.Parse("2026-07-13T12:00:00+08:00");
+        var snapshot = new QuotaSnapshot(
+            new QuotaWindow(14, TimeSpan.FromHours(5), now.AddHours(4)),
+            new QuotaWindow(38, TimeSpan.FromDays(7), now.AddDays(5)),
+            fetchedAt);
+        var error = new QuotaReadError("timeout", "Codex request timed out.");
+
+        var result = QuotaRiskPolicy.Evaluate(snapshot, error, now);
+
+        Assert.Equal(QuotaRisk.Safe, result.Risk);
+        Assert.Equal(62, result.DisplayPercent);
+        Assert.Equal(snapshot.Current, result.Current);
+        Assert.Equal(snapshot.Weekly, result.Weekly);
+        Assert.Equal(fetchedAt, result.UpdatedAt);
+        Assert.Equal(error, result.Error);
+        Assert.True(result.IsStale);
     }
 
     [Fact]
@@ -65,5 +88,6 @@ public sealed class QuotaRiskPolicyTests
         Assert.Equal(QuotaRisk.Error, result.Risk);
         Assert.Null(result.DisplayPercent);
         Assert.Equal("no-limits", result.Error?.Code);
+        Assert.False(result.IsStale);
     }
 }

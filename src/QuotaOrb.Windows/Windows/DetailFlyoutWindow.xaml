@@ -1,9 +1,9 @@
 <Window x:Class="QuotaOrb.Windows.Windows.DetailFlyoutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Codex 配额详情"
+        Title="Quota Orb 详情"
         Width="292"
-        Height="276"
+        Height="230"
         AllowsTransparency="True"
         Background="Transparent"
         WindowStyle="None"
@@ -40,35 +40,6 @@
                 </DoubleAnimation.EasingFunction>
             </DoubleAnimation>
         </Storyboard>
-
-        <Style x:Key="QuotaProgressStyle" TargetType="ProgressBar">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid x:Name="PART_Track" ClipToBounds="True">
-                            <Border Background="#1C6E899A" CornerRadius="4" />
-                            <Border x:Name="PART_Indicator"
-                                    HorizontalAlignment="Left"
-                                    Background="{Binding LiquidBrush}"
-                                    CornerRadius="4">
-                                <Border.Effect>
-                                    <DropShadowEffect BlurRadius="8"
-                                                      ShadowDepth="0"
-                                                      Opacity="0.30"
-                                                      Color="#65ACD8" />
-                                </Border.Effect>
-                                <Border Width="Auto"
-                                        Height="3"
-                                        Margin="1,1,1,0"
-                                        VerticalAlignment="Top"
-                                        Background="#58FFFFFF"
-                                        CornerRadius="2" />
-                            </Border>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
         <Style x:Key="MetricLabel" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
@@ -124,29 +95,39 @@
 
                     <Grid Grid.Row="0">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8"
-                                         Height="8"
-                                         Margin="0,1,7,0"
-                                         Fill="{Binding LiquidBrush}" />
-                                <TextBlock Text="Codex 配额"
-                                           FontFamily="Segoe UI Variable Display, Microsoft YaHei UI"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           Foreground="#294A60" />
-                            </StackPanel>
-                            <TextBlock Margin="15,3,0,0"
-                                       Text="官方账户 · 15 秒自动更新"
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8"
+                                     Height="8"
+                                     Margin="0,1,7,0"
+                                     Fill="{Binding LiquidBrush}" />
+                            <TextBlock Text="Quota Orb"
+                                       FontFamily="Segoe UI Variable Display, Microsoft YaHei UI"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="#294A60" />
+                        </StackPanel>
+                        <Border x:Name="AgentBadge"
+                                Grid.Column="1"
+                                Margin="8,0"
+                                Padding="7,4"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Background="#A8F3F8FB"
+                                BorderBrush="#BFFFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="9">
+                            <TextBlock Text="{Binding AgentName, StringFormat=软件 · {0}}"
                                        FontFamily="Microsoft YaHei UI"
                                        FontSize="8.5"
-                                       Foreground="#8DA1AF" />
-                        </StackPanel>
+                                       FontWeight="SemiBold"
+                                       Foreground="#647F91" />
+                        </Border>
                         <Border x:Name="StatusBadge"
-                                Grid.Column="1"
+                                Grid.Column="2"
                                 Padding="8,5"
                                 VerticalAlignment="Top"
                                 CornerRadius="10">
@@ -194,81 +175,139 @@
                     <Grid x:Name="DataRegion"
                           Grid.Row="2"
                           Visibility="{Binding IsDataAvailable, Converter={StaticResource BooleanToVisibility}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="58" />
-                            <RowDefinition Height="7" />
-                            <RowDefinition Height="12" />
-                            <RowDefinition Height="56" />
-                        </Grid.RowDefinitions>
+                        <Border x:Name="MetricSurface"
+                                BorderBrush="#C7FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="14">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Offset="0" Color="#C8F8FCFE" />
+                                    <GradientStop Offset="0.56" Color="#A8EAF5FB" />
+                                    <GradientStop Offset="1" Color="#B8F3F9FC" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="12"
+                                                  ShadowDepth="1"
+                                                  Opacity="0.12"
+                                                  Color="#5C90B1" />
+                            </Border.Effect>
+                            <Grid ClipToBounds="True">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding DisplayText}"
-                                           FontFamily="Segoe UI Variable Display"
-                                           FontSize="40"
-                                           FontWeight="SemiBold"
-                                           Foreground="#264E68" />
-                                <TextBlock Margin="3,12,0,0"
-                                           Text="% 剩余"
-                                           FontFamily="Microsoft YaHei UI"
-                                           FontSize="10"
-                                           FontWeight="SemiBold"
-                                           Foreground="#7891A2" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CurrentLabel}"
-                                           HorizontalAlignment="Right"
-                                           Style="{StaticResource MetricLabel}" />
-                                <TextBlock Margin="0,5,0,0"
-                                           Text="{Binding ResetValue}"
-                                           HorizontalAlignment="Right"
-                                           Style="{StaticResource MetricValue}" />
-                            </StackPanel>
-                        </Grid>
+                                <Border x:Name="CurrentMetricTile" Padding="13,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse Width="72"
+                                                 Height="72"
+                                                 Margin="0,0,-25,0"
+                                                 Grid.ColumnSpan="2"
+                                                 HorizontalAlignment="Right"
+                                                 Stroke="{Binding LiquidBrush}"
+                                                 StrokeDashArray="1 4"
+                                                 StrokeThickness="1"
+                                                 Opacity="0.38" />
+                                        <Border Width="3"
+                                                Height="34"
+                                                Margin="0,0,10,0"
+                                                VerticalAlignment="Center"
+                                                Background="{Binding LiquidBrush}"
+                                                CornerRadius="2"
+                                                Opacity="0.8" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="CurrentMetricLabel"
+                                                       Text="{Binding CurrentLabel}"
+                                                       Style="{StaticResource MetricLabel}" />
+                                            <TextBlock x:Name="CurrentMetricValue"
+                                                       Margin="0,2,0,0"
+                                                       Text="{Binding CurrentValue}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       FontSize="{Binding CurrentMetricFontSize}"
+                                                       Style="{StaticResource MetricValue}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2"
+                                                Margin="8,0,1,0"
+                                                Padding="7,4"
+                                                VerticalAlignment="Center"
+                                                Background="#8AFFFFFF"
+                                                BorderBrush="#AFFFFFFF"
+                                                BorderThickness="1"
+                                                CornerRadius="8">
+                                            <TextBlock x:Name="CurrentMetricTag"
+                                                       Text="{Binding CurrentMetricTag}"
+                                                       FontFamily="Segoe UI Variable Text, Microsoft YaHei UI"
+                                                       FontSize="8"
+                                                       FontWeight="Bold"
+                                                       Foreground="#7890A0" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
 
-                        <ProgressBar x:Name="PrimaryProgress"
-                                     Grid.Row="1"
-                                     Minimum="0"
-                                     Maximum="100"
-                                     Value="{Binding RemainingPercent, Mode=OneWay}"
-                                     Style="{StaticResource QuotaProgressStyle}" />
+                                <Border Grid.Row="1"
+                                        Height="1"
+                                        Margin="12,0"
+                                        VerticalAlignment="Top"
+                                        Background="#78FFFFFF" />
 
-                        <Grid Grid.Row="3">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="CurrentMetricTile"
-                                    Padding="10,8"
-                                    Background="#A8F1F7FA"
-                                    BorderBrush="#C7FFFFFF"
-                                    BorderThickness="1"
-                                    CornerRadius="13">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding CurrentLabel}" Style="{StaticResource MetricLabel}" />
-                                    <TextBlock Margin="0,5,0,0" Text="{Binding CurrentValue}" Style="{StaticResource MetricValue}" />
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="WeeklyMetricTile"
-                                    Grid.Column="2"
-                                    Padding="10,8"
-                                    Background="#A8F1F7FA"
-                                    BorderBrush="#C7FFFFFF"
-                                    BorderThickness="1"
-                                    CornerRadius="13">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding WeeklyLabel}" Style="{StaticResource MetricLabel}" />
-                                    <TextBlock Margin="0,5,0,0" Text="{Binding WeeklyValue}" Style="{StaticResource MetricValue}" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                                <Border x:Name="WeeklyMetricTile" Grid.Row="1" Padding="13,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse Width="58"
+                                                 Height="58"
+                                                 Margin="0,0,-18,0"
+                                                 Grid.ColumnSpan="2"
+                                                 HorizontalAlignment="Right"
+                                                 Stroke="{Binding LiquidBrush}"
+                                                 StrokeThickness="1"
+                                                 Opacity="0.30" />
+                                        <Border Width="3"
+                                                Height="34"
+                                                Margin="0,0,10,0"
+                                                VerticalAlignment="Center"
+                                                Background="{Binding LiquidBrush}"
+                                                CornerRadius="2"
+                                                Opacity="0.55" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="WeeklyMetricLabel"
+                                                       Text="{Binding WeeklyLabel}"
+                                                       Style="{StaticResource MetricLabel}" />
+                                            <TextBlock x:Name="WeeklyMetricValue"
+                                                       Margin="0,2,0,0"
+                                                       Text="{Binding WeeklyValue}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       FontSize="{Binding WeeklyMetricFontSize}"
+                                                       Style="{StaticResource MetricValue}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2"
+                                                Margin="8,0,1,0"
+                                                Padding="7,4"
+                                                VerticalAlignment="Center"
+                                                Background="#8AFFFFFF"
+                                                BorderBrush="#AFFFFFFF"
+                                                BorderThickness="1"
+                                                CornerRadius="8">
+                                            <TextBlock x:Name="WeeklyMetricTag"
+                                                       Text="{Binding WeeklyMetricTag}"
+                                                       FontFamily="Segoe UI Variable Text, Microsoft YaHei UI"
+                                                       FontSize="8"
+                                                       FontWeight="Bold"
+                                                       Foreground="#7890A0" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
                     </Grid>
 
                     <Border Grid.Row="2"
@@ -294,16 +333,46 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Grid.Row="2"
+                            Padding="13,12"
+                            VerticalAlignment="Center"
+                            Background="#E8F1F7FA"
+                            BorderBrush="#8CB8CEDA"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Visibility="{Binding HasNotice, Converter={StaticResource BooleanToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="暂不支持"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="#35566B" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Text="{Binding NoticeMessage}"
+                                       TextWrapping="Wrap"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="9.5"
+                                       Foreground="#587285" />
+                        </StackPanel>
+                    </Border>
+
                     <Grid Grid.Row="3" Margin="0,11,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding LastRefreshValue, StringFormat=最后刷新：{0}}"
                                    FontFamily="Microsoft YaHei UI"
                                    FontSize="8.5"
                                    Foreground="#8DA0AC" />
-                        <TextBlock Text="本机官方 CLI"
-                                   HorizontalAlignment="Right"
+                        <TextBlock Grid.Column="1"
+                                   MaxWidth="124"
+                                   Margin="10,0,0,0"
+                                   Text="{Binding SourceName}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontFamily="Microsoft YaHei UI"
                                    FontSize="8.5"
-                                   Foreground="#8DA0AC" />
+                                   Foreground="#7890A0" />
                     </Grid>
                 </Grid>
             </Border>

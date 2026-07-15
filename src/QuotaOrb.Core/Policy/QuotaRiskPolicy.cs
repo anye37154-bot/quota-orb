@@ -9,20 +9,17 @@ public static class QuotaRiskPolicy
         QuotaReadError? error,
         DateTimeOffset now)
     {
-        if (error is not null)
-        {
-            return new QuotaViewState(
-                null,
-                QuotaRisk.Error,
-                snapshot?.Current,
-                snapshot?.Weekly,
-                now,
-                error);
-        }
-
         if (snapshot is null)
         {
-            return QuotaViewState.Loading(now);
+            return error is null
+                ? QuotaViewState.Loading(now)
+                : new QuotaViewState(
+                    null,
+                    QuotaRisk.Error,
+                    null,
+                    null,
+                    now,
+                    error);
         }
 
         var valid = new[] { snapshot.Current, snapshot.Weekly }
@@ -39,7 +36,9 @@ public static class QuotaRiskPolicy
                 null,
                 null,
                 now,
-                new QuotaReadError("no-limits", "Codex returned no rate-limit windows."));
+                error ?? new QuotaReadError(
+                    "no-limits",
+                    "Codex returned no rate-limit windows."));
         }
 
         var display = (int)Math.Round(valid.Min(), MidpointRounding.AwayFromZero);
@@ -55,6 +54,9 @@ public static class QuotaRiskPolicy
             snapshot.Current,
             snapshot.Weekly,
             snapshot.FetchedAt,
-            null);
+            error)
+        {
+            IsStale = error is not null
+        };
     }
 }

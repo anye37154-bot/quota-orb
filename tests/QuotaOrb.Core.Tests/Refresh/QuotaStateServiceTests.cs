@@ -10,6 +10,10 @@ public sealed class QuotaStateServiceTests
         DateTimeOffset.Parse("2026-07-13T12:00:00+08:00");
 
     [Fact]
+    public void DefaultRefreshInterval_IsOneMinute() =>
+        Assert.Equal(TimeSpan.FromMinutes(1), QuotaStateService.DefaultRefreshInterval);
+
+    [Fact]
     public async Task RefreshNowAsync_SkipsOverlappingRead()
     {
         var snapshot = CreateSnapshot(14, 38);
@@ -36,7 +40,7 @@ public sealed class QuotaStateServiceTests
     }
 
     [Fact]
-    public async Task RefreshNowAsync_PreservesWindowDetailsOnErrorAndRecovers()
+    public async Task RefreshNowAsync_PreservesStaleQuotaOnErrorAndRecovers()
     {
         var initial = CreateSnapshot(14, 38);
         var recovered = CreateSnapshot(10, 20);
@@ -52,17 +56,76 @@ public sealed class QuotaStateServiceTests
         await service.RefreshNowAsync();
         await service.RefreshNowAsync();
 
-        Assert.Equal(QuotaRisk.Error, service.Current.Risk);
-        Assert.Null(service.Current.DisplayPercent);
+        Assert.Equal(QuotaRisk.Safe, service.Current.Risk);
+        Assert.Equal(62, service.Current.DisplayPercent);
         Assert.Equal("timeout", service.Current.Error?.Code);
         Assert.Equal(initial.Current, service.Current.Current);
         Assert.Equal(initial.Weekly, service.Current.Weekly);
+        Assert.Equal(initial.FetchedAt, service.Current.UpdatedAt);
+        Assert.True(service.Current.IsStale);
 
         await service.RefreshNowAsync();
 
         Assert.Equal(QuotaRisk.Safe, service.Current.Risk);
         Assert.Equal(80, service.Current.DisplayPercent);
         Assert.Null(service.Current.Error);
+        Assert.False(service.Current.IsStale);
+    }
+
+    [Fact]
+    public async Task RefreshNowAsync_FirstFailureShowsErrorWithoutStaleQuota()
+    {
+        var provider = new SequenceProvider(
+            () => Task.FromException<QuotaSnapshot>(
+                new QuotaProviderException("timeout", "Codex request timed out.")));
+        await using var service = new QuotaStateService(
+            provider,
+            new FixedTimeProvider(Now));
+
+        await service.RefreshNowAsync();
+
+        Assert.Equal(QuotaRisk.Error, service.Current.Risk);
+        Assert.Null(service.Current.DisplayPercent);
+        Assert.Equal("timeout", service.Current.Error?.Code);
+        Assert.False(service.Current.IsStale);
+    }
+
+    [Fact]
+    public async Task RefreshNowAsync_StatusUnavailableShowsNeutralNotice()
+    {
+        var provider = new SequenceProvider(
+            () => Task.FromException<QuotaSnapshot>(
+                new QuotaProviderException("status-unavailable", "CLI 尚未同步。")));
+        await using var service = new QuotaStateService(
+            provider,
+            new FixedTimeProvider(Now));
+
+        await service.RefreshNowAsync();
+
+        Assert.Equal(QuotaRisk.Safe, service.Current.Risk);
+        Assert.Equal("CLI 尚未同步。", service.Current.UnsupportedReason);
+        Assert.Null(service.Current.Error);
+    }
+
+    [Fact]
+    public async Task RefreshNowAsync_EmptyRefreshDoesNotReplaceLastSuccessfulQuota()
+    {
+        var initial = CreateSnapshot(14, 38);
+        var provider = new SequenceProvider(
+            () => Task.FromResult(initial),
+            () => Task.FromResult(new QuotaSnapshot(null, null, Now.AddMinutes(1))));
+        await using var service = new QuotaStateService(
+            provider,
+            new FixedTimeProvider(Now.AddMinutes(1)));
+
+        await service.RefreshNowAsync();
+        await service.RefreshNowAsync();
+
+        Assert.Equal(QuotaRisk.Safe, service.Current.Risk);
+        Assert.Equal(62, service.Current.DisplayPercent);
+        Assert.Equal("no-limits", service.Current.Error?.Code);
+        Assert.Equal(initial.FetchedAt, service.Current.UpdatedAt);
+        Assert.True(service.Current.IsStale);
     }
 
     [Fact]
@@ -79,6 +142,7 @@ public sealed class QuotaStateServiceTests
         Assert.Equal("unexpected", service.Current.Error?.Code);
         Assert.Equal("Unexpected error while reading Codex quota.", service.Current.Error?.Message);
         Assert.DoesNotContain("QuotaStateServiceTests", service.Current.Error?.Message);
+        Assert.False(service.Current.IsStale);
     }
 
     [Fact]

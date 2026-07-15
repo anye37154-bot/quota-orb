@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using QuotaOrb.Core.Settings;
 using QuotaOrb.Windows.Integration;
 using QuotaOrb.Windows.ViewModels;
 using WpfMouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -54,6 +55,10 @@ public partial class FloatingOrbWindow : System.Windows.Window
 
     public event EventHandler<bool>? StartupToggleRequested;
 
+    public event EventHandler<AgentSource>? AgentSourceRequested;
+
+    public event EventHandler<QuotaWindowMode>? QuotaWindowRequested;
+
     public event EventHandler? SettingsRequested;
 
     public event EventHandler? ExitRequested;
@@ -74,6 +79,29 @@ public partial class FloatingOrbWindow : System.Windows.Window
     }
 
     public void SetStartupEnabled(bool enabled) => StartupMenuItem.IsChecked = enabled;
+
+    public void SetSelectedAgent(AgentSource source)
+    {
+        CodexAgentMenuItem.IsChecked = source == AgentSource.Codex;
+        ClaudeAgentMenuItem.IsChecked = source == AgentSource.Claude;
+        ClaudeCodeAgentMenuItem.IsChecked = source == AgentSource.ClaudeCode;
+    }
+
+    public void SetSelectedQuotaWindow(QuotaWindowMode mode)
+    {
+        FiveHourQuotaMenuItem.IsChecked = mode == QuotaWindowMode.FiveHour;
+        WeeklyQuotaMenuItem.IsChecked = mode == QuotaWindowMode.Weekly;
+    }
+
+    public void SetQuotaWindowAvailability(
+        bool quotaAvailable,
+        bool fiveHourAvailable,
+        bool weeklyAvailable)
+    {
+        QuotaWindowMenuItem.IsEnabled = quotaAvailable;
+        FiveHourQuotaMenuItem.IsEnabled = fiveHourAvailable;
+        WeeklyQuotaMenuItem.IsEnabled = weeklyAvailable;
+    }
 
     private void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
     {
@@ -324,6 +352,21 @@ public partial class FloatingOrbWindow : System.Windows.Window
 
     private void OnStartupClicked(object sender, System.Windows.RoutedEventArgs e) =>
         StartupToggleRequested?.Invoke(this, !StartupMenuItem.IsChecked);
+
+    private void OnCodexAgentClicked(object sender, System.Windows.RoutedEventArgs e) =>
+        AgentSourceRequested?.Invoke(this, AgentSource.Codex);
+
+    private void OnClaudeAgentClicked(object sender, System.Windows.RoutedEventArgs e) =>
+        AgentSourceRequested?.Invoke(this, AgentSource.Claude);
+
+    private void OnClaudeCodeAgentClicked(object sender, System.Windows.RoutedEventArgs e) =>
+        AgentSourceRequested?.Invoke(this, AgentSource.ClaudeCode);
+
+    private void OnFiveHourQuotaClicked(object sender, System.Windows.RoutedEventArgs e) =>
+        QuotaWindowRequested?.Invoke(this, QuotaWindowMode.FiveHour);
+
+    private void OnWeeklyQuotaClicked(object sender, System.Windows.RoutedEventArgs e) =>
+        QuotaWindowRequested?.Invoke(this, QuotaWindowMode.Weekly);
 
     private void OnSettingsClicked(object sender, System.Windows.RoutedEventArgs e) =>
         SettingsRequested?.Invoke(this, EventArgs.Empty);
