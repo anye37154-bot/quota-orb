@@ -170,7 +170,7 @@ public sealed class AdaptiveQuotaStateServiceTests
     }
 
     [Fact]
-    public async Task RefreshNowAsync_AuthenticatedProviderWithoutBaseUrlUsesOfficialQuota()
+    public async Task RefreshNowAsync_CcSwitchRestoredOpenAiConfigReadsOfficialQuota()
     {
         using var directory = new TemporaryDirectory();
         var configPath = Path.Combine(directory.CreateDirectory(".codex"), "config.toml");
@@ -194,8 +194,80 @@ public sealed class AdaptiveQuotaStateServiceTests
 
         Assert.Equal(86, service.Current.DisplayPercent);
         Assert.Null(service.Current.Balance);
-        Assert.Equal("Codex 官方", service.Current.SourceName);
+        Assert.Null(service.Current.UnsupportedReason);
         Assert.Equal(1, official.ReadCount);
+    }
+
+    [Fact]
+    public async Task RefreshNowAsync_PinnedProviderWithoutCredentialKeepsStaleBalance()
+    {
+        var provider = new ActiveProvider(
+            ActiveProviderMode.CcSwitch,
+            "provider-1",
+            "DeepSeek",
+            new Uri("https://api.deepseek.com"),
+            "deepseek",
+            null);
+        var detector = new SequenceActiveProviderDetector(
+            [provider, provider with { IsPinnedToRunningAgent = true }],
+            ["secret", null]);
+        var balance = new RecordingBalanceProvider(CreateBalance("deepseek", "DeepSeek", 28m));
+        await using var service = new QuotaStateService(
+            new ThrowingQuotaProvider(),
+            detector,
+            new Dictionary<string, IBalanceProvider> { ["deepseek"] = balance },
+            new FixedTimeProvider(Now));
+
+        await service.RefreshNowAsync();
+        await service.RefreshNowAsync();
+
+        Assert.Equal(28m, Assert.Single(service.Current.Balance!.Amounts).Amount);
+        Assert.True(service.Current.IsStale);
+        Assert.Equal("missing-credential", service.Current.Error?.Code);
+        Assert.Contains("重启 Agent", service.Current.Error?.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartAsync_SourceChangeRunsTwoRefreshesThenReturnsToThrottle()
+    {
+        var deepSeekProvider = new ActiveProvider(
+            ActiveProviderMode.Direct,
+            "deepseek",
+            "DeepSeek",
+            new Uri("https://api.deepseek.com"),
+            "deepseek",
+            null);
+        var openRouterProvider = new ActiveProvider(
+            ActiveProviderMode.Direct,
+            "openrouter",
+            "OpenRouter",
+            new Uri("https://openrouter.ai/api/v1"),
+            "openrouter",
+            null);
+        var detector = new MutableActiveProviderDetector(deepSeekProvider);
+        var deepSeek = new RecordingBalanceProvider(CreateBalance("deepseek", "DeepSeek", 28m));
+        var openRouter = new RecordingBalanceProvider(CreateBalance("openrouter", "OpenRouter", 12m));
+        await using var service = new QuotaStateService(
+            new ThrowingQuotaProvider(),
+            detector,
+            new Dictionary<string, IBalanceProvider>
+            {
+                ["deepseek"] = deepSeek,
+                ["openrouter"] = openRouter
+            },
+            refreshInterval: TimeSpan.FromHours(1),
+            balanceRefreshInterval: TimeSpan.FromHours(1),
+            detectionInterval: TimeSpan.FromMilliseconds(40));
+
+        await service.StartAsync();
+        await WaitUntilAsync(() => deepSeek.ReadCount == 2);
+        await Task.Delay(120);
+        Assert.Equal(2, deepSeek.ReadCount);
+
+        detector.Provider = openRouterProvider;
+        await WaitUntilAsync(() => openRouter.ReadCount == 2);
+
+        Assert.Equal("OpenRouter", service.Current.Balance?.DisplayName);
     }
 
     private static QuotaStateService CreateService(
@@ -241,6 +313,16 @@ public sealed class AdaptiveQuotaStateServiceTests
             new[] { new BalanceAmount(amount, "CNY") },
             Now);
 
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 50 && !condition(); attempt++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.True(condition());
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
@@ -269,11 +351,14 @@ public sealed class AdaptiveQuotaStateServiceTests
 
         public string? Credential { get; private set; }
 
+        public int ReadCount { get; private set; }
+
         public Task<BalanceSnapshot> ReadAsync(
             Uri baseUri,
             string credential,
             CancellationToken cancellationToken)
         {
+            ReadCount++;
             BaseUri = baseUri;
             Credential = credential;
             return Task.FromResult(snapshot);
@@ -289,5 +374,37 @@ public sealed class AdaptiveQuotaStateServiceTests
             Uri baseUri,
             string credential,
             CancellationToken cancellationToken) => _reads.Dequeue()();
+    }
+
+    private sealed class MutableActiveProviderDetector(ActiveProvider provider)
+        : IActiveProviderDetector
+    {
+        public ActiveProvider Provider { get; set; } = provider;
+
+        public ValueTask<ActiveProvider> DetectAsync(
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(Provider);
+
+        public ValueTask<string?> ReadCredentialAsync(
+            ActiveProvider provider,
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<string?>("secret");
+    }
+
+    private sealed class SequenceActiveProviderDetector(
+        IEnumerable<ActiveProvider> providers,
+        IEnumerable<string?> credentials) : IActiveProviderDetector
+    {
+        private readonly Queue<ActiveProvider> _providers = new(providers);
+        private readonly Queue<string?> _credentials = new(credentials);
+
+        public ValueTask<ActiveProvider> DetectAsync(
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(_providers.Dequeue());
+
+        public ValueTask<string?> ReadCredentialAsync(
+            ActiveProvider provider,
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(_credentials.Dequeue());
     }
 }

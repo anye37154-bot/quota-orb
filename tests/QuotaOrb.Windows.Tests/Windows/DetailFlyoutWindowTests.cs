@@ -49,16 +49,17 @@ public sealed class DetailFlyoutWindowTests
             var window = new DetailFlyoutWindow(viewModel);
 
             Assert.Equal(292d, window.Width);
-            Assert.Equal(276d, window.Height);
+            Assert.Equal(230d, window.Height);
             Assert.NotNull(window.FindName("GlassConsoleBorder"));
-            Assert.NotNull(window.FindName("PrimaryProgress"));
             Assert.NotNull(window.FindName("CurrentMetricTile"));
             Assert.NotNull(window.FindName("WeeklyMetricTile"));
+            Assert.NotNull(window.FindName("CurrentMetricLabel"));
+            Assert.NotNull(window.FindName("WeeklyMetricLabel"));
         });
     }
 
     [Fact]
-    public void Constructor_WithOpenRouterBalance_BindsSourceAndKeyLimitSemantics()
+    public void Constructor_WithOpenRouterBalance_ShowsOnlyBalanceAndProviderMetrics()
     {
         RunInSta(() =>
         {
@@ -82,19 +83,39 @@ public sealed class DetailFlyoutWindowTests
             });
             var window = new DetailFlyoutWindow(viewModel);
             var root = Assert.IsAssignableFrom<System.Windows.FrameworkElement>(window.Content);
-            root.Measure(new System.Windows.Size(292, 276));
-            root.Arrange(new System.Windows.Rect(0, 0, 292, 276));
+            root.Measure(new System.Windows.Size(292, 230));
+            root.Arrange(new System.Windows.Rect(0, 0, 292, 230));
             root.UpdateLayout();
-            var source = Assert.IsType<System.Windows.Controls.TextBlock>(
-                window.FindName("SourceNameText"));
-            var caption = Assert.IsType<System.Windows.Controls.TextBlock>(
-                window.FindName("PrimaryCaption"));
-            var progress = Assert.IsType<System.Windows.Controls.ProgressBar>(
-                window.FindName("PrimaryProgress"));
+            var balanceLabel = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("CurrentMetricLabel"));
+            var balanceValue = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("CurrentMetricValue"));
+            var providerLabel = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("WeeklyMetricLabel"));
+            var providerValue = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("WeeklyMetricValue"));
+            var balanceTile = Assert.IsType<System.Windows.Controls.Border>(
+                window.FindName("CurrentMetricTile"));
+            var providerTile = Assert.IsType<System.Windows.Controls.Border>(
+                window.FindName("WeeklyMetricTile"));
+            var agentBadge = Assert.IsType<System.Windows.Controls.Border>(
+                window.FindName("AgentBadge"));
+            var agentText = Assert.IsType<System.Windows.Controls.TextBlock>(agentBadge.Child);
+            var balanceTag = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("CurrentMetricTag"));
+            var providerTag = Assert.IsType<System.Windows.Controls.TextBlock>(
+                window.FindName("WeeklyMetricTag"));
 
-            Assert.Equal("CC Switch · OpenRouter", source.Text);
-            Assert.Equal("密钥剩余额度", caption.Text);
-            Assert.Equal(System.Windows.Visibility.Collapsed, progress.Visibility);
+            Assert.Equal("当前余额", balanceLabel.Text);
+            Assert.Equal("$12.34", balanceValue.Text);
+            Assert.Equal("当前供应商", providerLabel.Text);
+            Assert.Equal("OpenRouter", providerValue.Text);
+            Assert.Equal(24d, balanceValue.FontSize);
+            Assert.Equal(19d, providerValue.FontSize);
+            Assert.Equal(balanceTile.ActualHeight, providerTile.ActualHeight, precision: 2);
+            Assert.Equal("软件 · Codex", agentText.Text);
+            Assert.Equal("额度", balanceTag.Text);
+            Assert.Equal("API", providerTag.Text);
         });
     }
 
@@ -135,4 +156,5 @@ public sealed class DetailFlyoutWindowTests
 
         Assert.Null(captured);
     }
+
 }

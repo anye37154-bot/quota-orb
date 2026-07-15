@@ -23,12 +23,12 @@
                                            Storyboard.TargetProperty="Y"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="2" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="-7">
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="-7">
                     <EasingDoubleKeyFrame.EasingFunction>
                         <SineEase EasingMode="EaseInOut" />
                     </EasingDoubleKeyFrame.EasingFunction>
                 </EasingDoubleKeyFrame>
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="2">
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="2">
                     <EasingDoubleKeyFrame.EasingFunction>
                         <SineEase EasingMode="EaseInOut" />
                     </EasingDoubleKeyFrame.EasingFunction>
@@ -38,45 +38,45 @@
                                            Storyboard.TargetProperty="Angle"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="-0.6" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="0.6" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="-0.6" />
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="0.6" />
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="-0.6" />
             </DoubleAnimationUsingKeyFrames>
 
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="GroundShadowScale"
                                            Storyboard.TargetProperty="ScaleX"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.78" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="1.12" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="0.78" />
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.12" />
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.78" />
             </DoubleAnimationUsingKeyFrames>
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="GroundShadowScale"
                                            Storyboard.TargetProperty="ScaleY"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.78" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="1.12" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="0.78" />
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.12" />
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.78" />
             </DoubleAnimationUsingKeyFrames>
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="GroundShadow"
                                            Storyboard.TargetProperty="Opacity"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.50" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="0.20" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="0.50" />
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="0.20" />
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.50" />
             </DoubleAnimationUsingKeyFrames>
 
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="AuraScale"
                                            Storyboard.TargetProperty="ScaleX"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.96" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="1.06" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="0.96" />
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.06" />
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.96" />
             </DoubleAnimationUsingKeyFrames>
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="AuraScale"
                                            Storyboard.TargetProperty="ScaleY"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.96" />
-                <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="1.06" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="0.96" />
+                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.06" />
+                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.96" />
             </DoubleAnimationUsingKeyFrames>
 
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="FrontLiquidTranslate"
@@ -369,7 +369,7 @@
                         CornerRadius="6">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Ellipse Width="3.5" Height="3.5" Margin="0,0,3,0" Fill="#62C5A6" />
-                        <TextBlock Text="CODEX"
+                        <TextBlock Text="QUOTA"
                                    FontFamily="Segoe UI Variable Text"
                                    FontSize="5.5"
                                    FontWeight="Bold"
@@ -381,7 +381,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <TextBlock Text="{Binding DisplayText}"
                                    FontFamily="Segoe UI Variable Display, Microsoft YaHei UI"
-                                   FontSize="26"
+                                   FontSize="{Binding CompactDisplayFontSize}"
                                    FontWeight="SemiBold"
                                    Foreground="#234D69" />
                         <TextBlock x:Name="PercentSuffix"
@@ -460,8 +460,37 @@
             <Grid.ContextMenu>
                 <ContextMenu Background="#FFFCF8" BorderBrush="#E5DED5">
                     <MenuItem Header="立即刷新" Click="OnRefreshClicked" />
-                    <MenuItem x:Name="StartupMenuItem" Header="开机启动" Click="OnStartupClicked" />
-                    <MenuItem Header="设置" Click="OnSettingsClicked" />
+                    <MenuItem Header="数据来源">
+                        <MenuItem x:Name="CodexAgentMenuItem"
+                                  Header="Codex"
+                                  IsCheckable="True"
+                                  Click="OnCodexAgentClicked" />
+                        <MenuItem x:Name="ClaudeAgentMenuItem"
+                                  Header="Claude Desktop"
+                                  IsCheckable="True"
+                                  Click="OnClaudeAgentClicked" />
+                        <MenuItem x:Name="ClaudeCodeAgentMenuItem"
+                                  Header="Claude Code CLI"
+                                  IsCheckable="True"
+                                  Click="OnClaudeCodeAgentClicked" />
+                    </MenuItem>
+                    <MenuItem x:Name="QuotaWindowMenuItem" Header="悬浮球显示">
+                        <MenuItem x:Name="FiveHourQuotaMenuItem"
+                                  Header="5h 限额"
+                                  IsCheckable="True"
+                                  Click="OnFiveHourQuotaClicked" />
+                        <MenuItem x:Name="WeeklyQuotaMenuItem"
+                                  Header="一周限额"
+                                  IsCheckable="True"
+                                  Click="OnWeeklyQuotaClicked" />
+                    </MenuItem>
+                    <MenuItem Header="设置">
+                        <MenuItem x:Name="StartupMenuItem"
+                                  Header="开机启动"
+                                  IsCheckable="True"
+                                  Click="OnStartupClicked" />
+                        <MenuItem Header="打开设置" Click="OnSettingsClicked" />
+                    </MenuItem>
                     <MenuItem Header="退出" Click="OnExitClicked" />
                 </ContextMenu>
             </Grid.ContextMenu>

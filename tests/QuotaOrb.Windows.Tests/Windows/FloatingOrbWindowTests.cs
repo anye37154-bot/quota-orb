@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using QuotaOrb.Core.Domain;
+using QuotaOrb.Core.Settings;
 using QuotaOrb.Windows.ViewModels;
 using QuotaOrb.Windows.Windows;
 
@@ -54,7 +55,7 @@ public sealed class FloatingOrbWindowTests
                         System.Windows.Media.Animation.Storyboard.GetTargetName(animation) ==
                         "OrbTranslateY"));
             Assert.Equal(
-                TimeSpan.FromSeconds(2.8),
+                TimeSpan.FromSeconds(4.2),
                 floatAnimation.KeyFrames[^1].KeyTime.TimeSpan);
         });
     }
@@ -87,9 +88,12 @@ public sealed class FloatingOrbWindowTests
             root.UpdateLayout();
             var percent = Assert.IsType<TextBlock>(window.FindName("PercentSuffix"));
             var caption = Assert.IsType<TextBlock>(window.FindName("CompactCaption"));
+            var amount = EnumerateVisualDescendants<TextBlock>(root)
+                .Single(text => text.Text == "¥28.00");
 
             Assert.Equal(Visibility.Collapsed, percent.Visibility);
             Assert.Equal("账户余额", caption.Text);
+            Assert.Equal(18d, amount.FontSize);
         });
     }
 
@@ -123,6 +127,79 @@ public sealed class FloatingOrbWindowTests
         thread.Join();
 
         Assert.Null(captured);
+    }
+
+    [Fact]
+    public void SetSelectedAgent_UpdatesMutuallyExclusiveMenuChecks()
+    {
+        RunInSta(() =>
+        {
+            var window = new FloatingOrbWindow(new OrbViewModel());
+
+            window.SetSelectedAgent(AgentSource.Claude);
+
+            var codex = Assert.IsType<MenuItem>(window.FindName("CodexAgentMenuItem"));
+            var claude = Assert.IsType<MenuItem>(window.FindName("ClaudeAgentMenuItem"));
+            var claudeCode = Assert.IsType<MenuItem>(window.FindName("ClaudeCodeAgentMenuItem"));
+            Assert.False(codex.IsChecked);
+            Assert.True(claude.IsChecked);
+            Assert.False(claudeCode.IsChecked);
+
+            window.SetSelectedAgent(AgentSource.ClaudeCode);
+
+            Assert.False(codex.IsChecked);
+            Assert.False(claude.IsChecked);
+            Assert.True(claudeCode.IsChecked);
+        });
+    }
+
+    [Fact]
+    public void SetSelectedQuotaWindow_UpdatesMutuallyExclusiveMenuChecks()
+    {
+        RunInSta(() =>
+        {
+            var window = new FloatingOrbWindow(new OrbViewModel());
+
+            window.SetSelectedQuotaWindow(QuotaWindowMode.Weekly);
+
+            var fiveHour = Assert.IsType<MenuItem>(window.FindName("FiveHourQuotaMenuItem"));
+            var weekly = Assert.IsType<MenuItem>(window.FindName("WeeklyQuotaMenuItem"));
+            Assert.False(fiveHour.IsChecked);
+            Assert.True(weekly.IsChecked);
+        });
+    }
+
+    [Fact]
+    public void SetQuotaWindowAvailability_DisablesThirdPartyAndMissingFiveHourOptions()
+    {
+        RunInSta(() =>
+        {
+            var window = new FloatingOrbWindow(new OrbViewModel());
+            var parent = Assert.IsType<MenuItem>(window.FindName("QuotaWindowMenuItem"));
+            var fiveHour = Assert.IsType<MenuItem>(window.FindName("FiveHourQuotaMenuItem"));
+            var weekly = Assert.IsType<MenuItem>(window.FindName("WeeklyQuotaMenuItem"));
+
+            window.SetQuotaWindowAvailability(false, false, false);
+            Assert.False(parent.IsEnabled);
+
+            window.SetQuotaWindowAvailability(true, false, true);
+            Assert.True(parent.IsEnabled);
+            Assert.False(fiveHour.IsEnabled);
+            Assert.True(weekly.IsEnabled);
+        });
+    }
+
+    [Fact]
+    public void Constructor_NestsStartupUnderSettingsMenu()
+    {
+        RunInSta(() =>
+        {
+            var window = new FloatingOrbWindow(new OrbViewModel());
+            var startup = Assert.IsType<MenuItem>(window.FindName("StartupMenuItem"));
+            var settings = Assert.IsType<MenuItem>(startup.Parent);
+
+            Assert.Equal("设置", settings.Header);
+        });
     }
 
     [Fact]

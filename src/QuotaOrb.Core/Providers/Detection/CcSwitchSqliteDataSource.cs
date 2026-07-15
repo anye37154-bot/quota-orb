@@ -2,14 +2,22 @@ using Microsoft.Data.Sqlite;
 
 namespace QuotaOrb.Core.Providers.Detection;
 
-public sealed class CcSwitchSqliteDataSource : ICcSwitchDataSource
+public sealed class CcSwitchSqliteDataSource : ICcSwitchDataSource, IClaudeCcSwitchDataSource
 {
+    private const string CurrentProviderQuery = """
+        SELECT p.id, p.name, p.settings_config, p.meta,
+               pc.listen_address, pc.listen_port
+        FROM providers AS p
+        JOIN proxy_config AS pc ON pc.app_type = $proxy_app_type
+        WHERE p.app_type = $app_type AND p.is_current = 1
+        LIMIT 1
+        """;
     private const string CurrentProviderByIdQuery = """
         SELECT p.id, p.name, p.settings_config, p.meta,
                pc.listen_address, pc.listen_port
         FROM providers AS p
-        JOIN proxy_config AS pc ON pc.app_type = p.app_type
-        WHERE p.app_type = 'codex' AND p.is_current = 1 AND p.id = $provider_id
+        JOIN proxy_config AS pc ON pc.app_type = $proxy_app_type
+        WHERE p.app_type = $app_type AND p.id = $provider_id
         LIMIT 1
         """;
 
@@ -31,7 +39,7 @@ public sealed class CcSwitchSqliteDataSource : ICcSwitchDataSource
     public async ValueTask<CcSwitchSnapshot?> ReadCurrentCodexProviderAsync(
         CancellationToken cancellationToken = default)
     {
-        var row = await ReadRowAsync(null, cancellationToken).ConfigureAwait(false);
+        var row = await ReadRowAsync("codex", null, cancellationToken).ConfigureAwait(false);
         return row is null ? null : CcSwitchProviderParser.Parse(row);
     }
 
@@ -44,11 +52,34 @@ public sealed class CcSwitchSqliteDataSource : ICcSwitchDataSource
             return null;
         }
 
-        var row = await ReadRowAsync(providerId, cancellationToken).ConfigureAwait(false);
+        var row = await ReadRowAsync("codex", providerId, cancellationToken).ConfigureAwait(false);
         return row is null ? null : CcSwitchProviderParser.ReadCredential(row);
     }
 
+    public async ValueTask<ClaudeCcSwitchSnapshot?> ReadCurrentClaudeProviderAsync(
+        string appType,
+        CancellationToken cancellationToken = default)
+    {
+        var row = await ReadRowAsync(appType, null, cancellationToken).ConfigureAwait(false);
+        return row is null ? null : ClaudeCcSwitchProviderParser.Parse(row);
+    }
+
+    public async ValueTask<string?> ReadCurrentClaudeCredentialAsync(
+        string appType,
+        string providerId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return null;
+        }
+
+        var row = await ReadRowAsync(appType, providerId, cancellationToken).ConfigureAwait(false);
+        return row is null ? null : ClaudeCcSwitchProviderParser.ReadCredential(row);
+    }
+
     private async Task<CcSwitchDatabaseRow?> ReadRowAsync(
+        string appType,
         string? providerId,
         CancellationToken cancellationToken)
     {
@@ -70,9 +101,11 @@ public sealed class CcSwitchSqliteDataSource : ICcSwitchDataSource
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
         await using var command = connection.CreateCommand();
-        command.CommandText = providerId is null
-            ? CcSwitchProviderParser.CurrentCodexProviderQuery
-            : CurrentProviderByIdQuery;
+        command.CommandText = providerId is null ? CurrentProviderQuery : CurrentProviderByIdQuery;
+        command.Parameters.AddWithValue("$app_type", appType);
+        command.Parameters.AddWithValue(
+            "$proxy_app_type",
+            appType == "claude-desktop" ? "claude" : appType);
         if (providerId is not null)
         {
             command.Parameters.AddWithValue("$provider_id", providerId);

@@ -17,7 +17,7 @@ public sealed class ActiveProviderDetectorTests
     }
 
     [Fact]
-    public void Detect_AuthenticatedCustomProviderWithoutBaseUrlUsesOfficialCodex()
+    public void Detect_CcSwitchRestoredOpenAiConfigUsesOfficialCodex()
     {
         var result = ActiveProviderDetector.Detect("""
             model_provider = "custom"

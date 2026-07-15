@@ -7,4 +7,12 @@ public sealed record AppSettings(
     bool StartWithWindows = true,
     bool HideInFullscreen = true,
     bool AnimationsEnabled = true,
+    AgentSource SelectedAgent = AgentSource.Codex,
+    QuotaWindowMode QuotaWindow = QuotaWindowMode.FiveHour,
     int SchemaVersion = 1);
+
+public enum QuotaWindowMode
+{
+    FiveHour,
+    Weekly
+}

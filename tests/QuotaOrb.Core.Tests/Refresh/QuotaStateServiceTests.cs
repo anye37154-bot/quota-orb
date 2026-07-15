@@ -10,6 +10,10 @@ public sealed class QuotaStateServiceTests
         DateTimeOffset.Parse("2026-07-13T12:00:00+08:00");
 
     [Fact]
+    public void DefaultRefreshInterval_IsOneMinute() =>
+        Assert.Equal(TimeSpan.FromMinutes(1), QuotaStateService.DefaultRefreshInterval);
+
+    [Fact]
     public async Task RefreshNowAsync_SkipsOverlappingRead()
     {
         var snapshot = CreateSnapshot(14, 38);
@@ -84,6 +88,23 @@ public sealed class QuotaStateServiceTests
         Assert.Null(service.Current.DisplayPercent);
         Assert.Equal("timeout", service.Current.Error?.Code);
         Assert.False(service.Current.IsStale);
+    }
+
+    [Fact]
+    public async Task RefreshNowAsync_StatusUnavailableShowsNeutralNotice()
+    {
+        var provider = new SequenceProvider(
+            () => Task.FromException<QuotaSnapshot>(
+                new QuotaProviderException("status-unavailable", "CLI 尚未同步。")));
+        await using var service = new QuotaStateService(
+            provider,
+            new FixedTimeProvider(Now));
+
+        await service.RefreshNowAsync();
+
+        Assert.Equal(QuotaRisk.Safe, service.Current.Risk);
+        Assert.Equal("CLI 尚未同步。", service.Current.UnsupportedReason);
+        Assert.Null(service.Current.Error);
     }
 
     [Fact]

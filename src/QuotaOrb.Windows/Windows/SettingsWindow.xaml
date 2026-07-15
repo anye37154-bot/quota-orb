@@ -26,7 +26,7 @@
                        FontWeight="SemiBold"
                        Foreground="#304A59" />
             <TextBlock Margin="0,4,0,0"
-                       Text="轻量、安静地显示 Codex 剩余用量"
+                       Text="轻量、安静地显示 Codex 与 Claude 剩余用量"
                        FontSize="11"
                        Foreground="#849198" />
         </StackPanel>

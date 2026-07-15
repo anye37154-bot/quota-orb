@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace QuotaOrb.Core.Providers.Detection;
 
-public sealed class ActiveProviderDetector
+public sealed class ActiveProviderDetector : IActiveProviderDetector
 {
     private const long MaxCodexPlusPlusSettingsBytes = 4 * 1024 * 1024;
 
@@ -247,7 +247,7 @@ public sealed class ActiveProviderDetector
         return true;
     }
 
-    internal static string? KnownBalanceTemplate(Uri baseUri) =>
+    public static string? KnownBalanceTemplate(Uri baseUri) =>
         baseUri.Host.ToLowerInvariant() switch
         {
             "api.deepseek.com" => "deepseek",
@@ -272,8 +272,10 @@ public sealed class ActiveProviderDetector
         var section = config.ActiveSection;
         var displayName = string.IsNullOrWhiteSpace(section?.Name) ? providerId : section.Name!;
 
-        if (section?.RequiresOpenAiAuth == true &&
-            string.IsNullOrWhiteSpace(section.BaseUrl) &&
+        if (string.Equals(providerId, "custom", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(section?.Name, "OpenAI", StringComparison.OrdinalIgnoreCase) &&
+            section?.RequiresOpenAiAuth == true &&
+            string.IsNullOrWhiteSpace(section?.BaseUrl) &&
             string.IsNullOrWhiteSpace(config.TopLevelBaseUrl))
         {
             return Official();

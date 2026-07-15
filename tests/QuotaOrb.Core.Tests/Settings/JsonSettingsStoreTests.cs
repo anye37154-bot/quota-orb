@@ -16,6 +16,8 @@ public sealed class JsonSettingsStoreTests
         Assert.True(settings.StartWithWindows);
         Assert.True(settings.HideInFullscreen);
         Assert.True(settings.AnimationsEnabled);
+        Assert.Equal(AgentSource.Codex, settings.SelectedAgent);
+        Assert.Equal(QuotaWindowMode.FiveHour, settings.QuotaWindow);
         Assert.Null(settings.Left);
         Assert.Null(settings.Top);
     }
@@ -31,7 +33,9 @@ public sealed class JsonSettingsStoreTests
             MonitorDeviceName: "DISPLAY2",
             StartWithWindows: false,
             HideInFullscreen: false,
-            AnimationsEnabled: false);
+            AnimationsEnabled: false,
+            SelectedAgent: AgentSource.ClaudeCode,
+            QuotaWindow: QuotaWindowMode.Weekly);
 
         await store.SaveAsync(expected, CancellationToken.None);
         var actual = await store.LoadAsync(CancellationToken.None);
@@ -42,6 +46,20 @@ public sealed class JsonSettingsStoreTests
             CancellationToken.None);
         Assert.Contains("\"startWithWindows\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("QuotaSnapshot", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WithLegacySettings_DefaultsToFiveHourWindow()
+    {
+        using var fs = new TemporaryDirectory();
+        fs.CreateDirectory(".");
+        await File.WriteAllTextAsync(
+            Path.Combine(fs.Root, "settings.json"),
+            """{"selectedAgent":0,"animationsEnabled":true}""");
+
+        var settings = await new JsonSettingsStore(fs.Root).LoadAsync();
+
+        Assert.Equal(QuotaWindowMode.FiveHour, settings.QuotaWindow);
     }
 
     [Fact]

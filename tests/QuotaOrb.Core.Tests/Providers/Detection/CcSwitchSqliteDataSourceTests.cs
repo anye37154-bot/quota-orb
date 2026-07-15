@@ -38,6 +38,38 @@ public sealed class CcSwitchSqliteDataSourceTests
         Assert.Null(credential);
     }
 
+    [Fact]
+    public async Task ReadCredential_AllowsPreviouslyConfirmedInactiveProviderId()
+    {
+        using var directory = new TemporaryDirectory();
+        var databasePath = directory.CreateFile("cc-switch.db");
+        var source = new CcSwitchSqliteDataSource(databasePath);
+        await CreateDatabaseAsync(databasePath);
+
+        var credential = await source.ReadCurrentCodexCredentialAsync("provider-old");
+
+        Assert.Equal("old-secret", credential);
+    }
+
+    [Fact]
+    public async Task ReadCurrentClaudeProvider_UsesRequestedDesktopAppType()
+    {
+        using var directory = new TemporaryDirectory();
+        var databasePath = directory.CreateFile("cc-switch.db");
+        var source = new CcSwitchSqliteDataSource(databasePath);
+        await CreateDatabaseAsync(databasePath);
+
+        var provider = await source.ReadCurrentClaudeProviderAsync("claude-desktop");
+        var credential = await source.ReadCurrentClaudeCredentialAsync(
+            "claude-desktop",
+            "desktop-provider");
+
+        Assert.NotNull(provider);
+        Assert.Equal("desktop-provider", provider.ProviderId);
+        Assert.Equal("deepseek", provider.BalanceTemplate);
+        Assert.Equal("desktop-secret", credential);
+    }
+
     private static async Task CreateDatabaseAsync(string databasePath)
     {
         var connectionString = new SqliteConnectionStringBuilder
@@ -71,6 +103,24 @@ public sealed class CcSwitchSqliteDataSourceTests
                 1);
             INSERT INTO proxy_config (app_type, listen_address, listen_port)
             VALUES ('codex', '127.0.0.1', 15721);
+            INSERT INTO providers (id, app_type, name, settings_config, meta, is_current)
+            VALUES (
+                'provider-old',
+                'codex',
+                'Old DeepSeek',
+                '{"auth":{"OPENAI_API_KEY":"old-secret"},"config":"model_provider = \"deepseek\"\n[model_providers.deepseek]\nbase_url = \"https://api.deepseek.com/v1\"\n"}',
+                '{}',
+                0);
+            INSERT INTO providers (id, app_type, name, settings_config, meta, is_current)
+            VALUES (
+                'desktop-provider',
+                'claude-desktop',
+                'DeepSeek',
+                '{"env":{"ANTHROPIC_BASE_URL":"https://api.deepseek.com/anthropic","ANTHROPIC_AUTH_TOKEN":"desktop-secret"}}',
+                '{}',
+                1);
+            INSERT INTO proxy_config (app_type, listen_address, listen_port)
+            VALUES ('claude', '127.0.0.1', 15721);
             """;
         await command.ExecuteNonQueryAsync();
     }

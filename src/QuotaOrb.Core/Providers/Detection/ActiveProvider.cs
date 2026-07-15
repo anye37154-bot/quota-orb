@@ -19,6 +19,8 @@ public sealed record ActiveProvider(
 {
     public bool IsSupported => SupportReason is null;
 
+    public bool IsPinnedToRunningAgent { get; init; }
+
     public string Fingerprint => string.Join(
         '|',
         Mode,
