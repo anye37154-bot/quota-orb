@@ -9,7 +9,22 @@
 
 > Quota Orb 是独立开发的本机工具，与 OpenAI、Anthropic 无隶属或背书关系。
 
-![Quota Orb 主视觉](docs/assets/quota-orb-hero.png)
+## 界面预览
+
+<table>
+  <tr>
+    <th>官方额度</th>
+    <th>第三方 API</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/quota-orb-detail-official.png" alt="Quota Orb 官方额度详细面板" width="292"></td>
+    <td align="center"><img src="docs/assets/quota-orb-detail-third-party.png" alt="Quota Orb 第三方 API 详细面板" width="292"></td>
+  </tr>
+  <tr>
+    <td>显示当前软件、5h 限额、一周限额与官方来源。</td>
+    <td>显示当前软件、可用余额、供应商及接入来源。</td>
+  </tr>
+</table>
 
 ## 下载
 
