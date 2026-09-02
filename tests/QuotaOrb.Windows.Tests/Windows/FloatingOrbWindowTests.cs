@@ -48,15 +48,26 @@ public sealed class FloatingOrbWindowTests
 
             var storyboard = Assert.IsType<System.Windows.Media.Animation.Storyboard>(
                 window.FindResource("AmbientMotionStoryboard"));
-            var floatAnimation = Assert.Single(
-                storyboard.Children
-                    .OfType<System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames>()
-                    .Where(animation =>
-                        System.Windows.Media.Animation.Storyboard.GetTargetName(animation) ==
-                        "OrbTranslateY"));
-            Assert.Equal(
-                TimeSpan.FromSeconds(4.2),
-                floatAnimation.KeyFrames[^1].KeyTime.TimeSpan);
+            var breathingTargets = new HashSet<string>
+            {
+                "OrbTranslateY", "OrbRotate", "GroundShadowScale", "GroundShadow", "AuraScale"
+            };
+            var breathingAnimations = storyboard.Children
+                .OfType<System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames>()
+                .Where(animation => breathingTargets.Contains(
+                    System.Windows.Media.Animation.Storyboard.GetTargetName(animation)))
+                .ToArray();
+
+            Assert.Equal(7, breathingAnimations.Length);
+            Assert.All(breathingAnimations, animation =>
+            {
+                Assert.Equal(
+                    TimeSpan.FromSeconds(6.3),
+                    animation.KeyFrames[1].KeyTime.TimeSpan);
+                Assert.Equal(
+                    TimeSpan.FromSeconds(12.6),
+                    animation.KeyFrames[^1].KeyTime.TimeSpan);
+            });
         });
     }
 

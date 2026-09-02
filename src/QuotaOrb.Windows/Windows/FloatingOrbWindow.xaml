@@ -23,12 +23,12 @@
                                            Storyboard.TargetProperty="Y"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="2" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="-7">
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="-7">
                     <EasingDoubleKeyFrame.EasingFunction>
                         <SineEase EasingMode="EaseInOut" />
                     </EasingDoubleKeyFrame.EasingFunction>
                 </EasingDoubleKeyFrame>
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="2">
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="2">
                     <EasingDoubleKeyFrame.EasingFunction>
                         <SineEase EasingMode="EaseInOut" />
                     </EasingDoubleKeyFrame.EasingFunction>
@@ -38,45 +38,45 @@
                                            Storyboard.TargetProperty="Angle"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="-0.6" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="0.6" />
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="-0.6" />
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="0.6" />
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="-0.6" />
             </DoubleAnimationUsingKeyFrames>
 
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="GroundShadowScale"
                                            Storyboard.TargetProperty="ScaleX"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.78" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.12" />
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.78" />
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="1.12" />
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="0.78" />
             </DoubleAnimationUsingKeyFrames>
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="GroundShadowScale"
                                            Storyboard.TargetProperty="ScaleY"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.78" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.12" />
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.78" />
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="1.12" />
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="0.78" />
             </DoubleAnimationUsingKeyFrames>
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="GroundShadow"
                                            Storyboard.TargetProperty="Opacity"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.50" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="0.20" />
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.50" />
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="0.20" />
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="0.50" />
             </DoubleAnimationUsingKeyFrames>
 
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="AuraScale"
                                            Storyboard.TargetProperty="ScaleX"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.96" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.06" />
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.96" />
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="1.06" />
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="0.96" />
             </DoubleAnimationUsingKeyFrames>
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="AuraScale"
                                            Storyboard.TargetProperty="ScaleY"
                                            RepeatBehavior="Forever">
                 <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0.96" />
-                <EasingDoubleKeyFrame KeyTime="0:0:2.1" Value="1.06" />
-                <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="0.96" />
+                <EasingDoubleKeyFrame KeyTime="0:0:6.3" Value="1.06" />
+                <EasingDoubleKeyFrame KeyTime="0:0:12.6" Value="0.96" />
             </DoubleAnimationUsingKeyFrames>
 
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="FrontLiquidTranslate"
